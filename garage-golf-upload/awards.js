@@ -1,6 +1,6 @@
 (function(root){
 "use strict";
-const labels={low:"Low Score",blow:"Blow-Up Badge",sand:"Sandbagger",dealer:"Points Dealer"};
+const labels={low:"Low Score",blow:"Blow-Up Badge",sand:"Sandbagger",dealer:"Points Leader"};
 function calculate(players,weeks,rounds,settings,score){
  const current=Number(settings.current_week||2), ids=new Set(players.map(p=>p.id)), opened=new Set(weeks.filter(w=>w.is_open&&w.week<=current).map(w=>w.week));
  const valid=rounds.filter(r=>ids.has(r.player_id)&&opened.has(r.week)&&Number.isFinite(r.strokes));
@@ -30,6 +30,6 @@ function calculate(players,weeks,rounds,settings,score){
  }
  return out;
 }
-function asset(a){return a.kind==="low"?(a.week<=12?"badges/low-"+a.week+".webp":null):({blow:"badges/blow-up.webp",sand:"badges/sandbagger.webp",dealer:"badges/points-dealer.webp"})[a.kind];}
+function asset(a){return a.kind==="low"?(a.week<=12?"badges/low-"+a.week+".webp":null):({blow:"badges/blow-up.webp",sand:"badges/sandbagger.webp",dealer:"badges/points-leader.webp"})[a.kind];}
 const api={labels,calculate,asset};if(typeof module!=="undefined")module.exports=api;else root.GolfAwards=api;
 })(globalThis);
