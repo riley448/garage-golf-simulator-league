@@ -53,3 +53,34 @@ input,select{background:#fffdf7;color:#163c2c;border-color:#b9b19c}
 .club-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.club-stats>div{padding:13px 10px;background:var(--deep);border:1px solid var(--line);border-radius:8px;display:grid;gap:6px}.club-stats span{font-size:12px;color:var(--muted)}.club-stats b{font-family:Georgia,serif;font-size:26px}.trend{max-width:660px;margin:15px auto}.trend svg{width:100%;height:auto}.trend p{text-align:center;font-size:12px}.proof-image{max-width:100%;height:auto;margin-top:12px}.card textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--white);margin-top:12px}.card button.secondary{margin:7px 0}.card input[type=file]{max-width:100%}#darkToggle{font-size:12px;padding:6px 10px;align-self:center;margin-left:auto}
 html.dark-mode{color-scheme:dark;--deep:#11291e;--panel:#183729;--line:#43624b;--white:#f3efdf;--muted:#c1cfbe;--blue:#e4c86d;--green:#9ecba9;--red:#ffa2a2}html.dark-mode body{background:#102219;color:var(--white)}html.dark-mode .card,html.dark-mode .stat{background:var(--panel);color:var(--white)}html.dark-mode h2,html.dark-mode .card h3,html.dark-mode .profile-link,html.dark-mode nav a,html.dark-mode .stat b,html.dark-mode .stat small,html.dark-mode .accent,html.dark-mode .card .eyebrow{color:#e7d38d}html.dark-mode input,html.dark-mode select,html.dark-mode button.secondary,html.dark-mode .button.secondary{background:#193b2c;color:#f7efdc;border-color:#53705b}html.dark-mode .board-paper .profile-link{color:#153b29}html.dark-mode .award-tile{background:#263c2c;color:#eee6ce;border-color:#7f8056}html.dark-mode .award-tile>b{color:#f1d786}html.dark-mode .notice{background:#254a34;color:#fff}html.dark-mode .notice.error{color:#ffaaaa}html.dark-mode .board-paper .accent{color:#153b29}
 @media(max-width:600px){.board-title span{font-size:8px;max-width:75px}.leader-board{padding:7px 7px 0}.board-paper td{font-size:16px;padding:8px 6px}.board-paper td:nth-child(2){font-size:13px}.board-paper td:nth-child(2) .avatar{width:25px;height:25px;margin-right:4px}.board-paper th{font-size:10px}.board-controls button{font-size:12px}.club-stats>div{padding:9px 6px}.club-stats b{font-size:22px}.club-stats span{font-size:11px}}
+
+/* White tournament board: scoped to the homepage. */
+.classic-board{margin:12px 0 20px;padding:0;background:none;border:0;border-radius:0;box-shadow:none;color:#163c2c}
+.classic-board .board-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:800 12px/1.4 Arial,sans-serif;letter-spacing:1.7px;margin:0 0 12px;color:#17472e}
+.classic-board .board-controls{justify-content:center;gap:8px;padding:0 0 13px}
+.classic-board .board-controls button{background:#fff;color:#163c2c;border:1px solid #a9b6ac;border-radius:5px;font-size:13px;font-weight:700}
+.classic-board .board-controls button[aria-pressed=true]{background:#123f2d;color:#fff;border-color:#123f2d}
+.classic-board .board-frame{position:relative;padding:0 10px;filter:drop-shadow(0 5px 5px #143c2820)}
+.classic-board .board-frame:before,.classic-board .board-frame:after{content:"";position:absolute;top:clamp(41px,7vw,75px);bottom:21px;width:10px;background:linear-gradient(90deg,#aeb7ad,#fff 35%,#dbe0da 75%,#8f9c90);border:1px solid #809084;z-index:1}
+.classic-board .board-frame:before{left:0;border-radius:5px 5px 0 0}.classic-board .board-frame:after{right:0;border-radius:5px 5px 0 0}
+.classic-board .board-title{position:relative;display:grid;place-items:center;height:clamp(60px,10vw,104px);padding:0;margin:0 0 -1px;background:none}
+.classic-board .board-title svg{position:absolute;inset:0;width:100%;height:100%}
+.classic-board .board-title h2{position:relative;margin:12px 0 0;color:#123f2d;font:900 clamp(28px,5.2vw,52px)/1 Arial,Helvetica,sans-serif;letter-spacing:3px;text-shadow:none}
+.classic-board .board-paper{background:#fff;color:#122d22;border:1px solid #183c2a;border-top:0}
+.classic-board .board-caption{background:#fff;color:#183c2a;font:800 11px/1.3 Arial,sans-serif;letter-spacing:.85px;padding:7px;border-bottom:1px solid #183c2a}
+.classic-board .board-paper table{width:100%;min-width:720px;border-collapse:collapse;table-layout:auto;background:#fff}
+.classic-board .board-paper th,.classic-board .board-paper td{border:1px solid #31523d;background:#fff;color:#163c2c;font-family:"Arial Narrow","Roboto Condensed","Helvetica Neue",Arial,sans-serif;line-height:1.15;white-space:nowrap;padding:8px 5px;text-align:center;font-variant-numeric:tabular-nums}
+.classic-board .board-paper th{font-size:11px;font-weight:800;letter-spacing:0}
+.classic-board .board-paper th button{margin:auto}
+.classic-board .board-paper td{font-size:17px;font-weight:750}
+.classic-board .board-paper td:nth-child(2),.classic-board .board-paper th:nth-child(2){text-align:left;padding-left:9px;min-width:144px}
+.classic-board .board-paper th:nth-child(2) button{margin:0}
+.classic-board .board-paper td:nth-child(2) .profile-link{font-family:inherit;font-weight:800;font-size:14px;letter-spacing:-.4px;color:#123f2d;text-transform:uppercase;text-decoration:none}
+.classic-board .board-paper .under-par{color:#b52027;font-weight:850}
+.classic-board .board-plinth{height:23px;background:#123f2d;border:1px solid #0b2d20;border-radius:3px;box-shadow:inset 0 3px 0 #39654a;margin:0 -10px}
+.classic-board .board-footer{color:#52665a;text-align:center;padding:8px 0 0;font-size:11px;margin:0;line-height:1.5}
+.home-stats .stat{background:var(--panel);border-color:#315b42}
+.home-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+html.dark-mode .classic-board .board-meta,html.dark-mode .classic-board .board-footer{color:#d7e4d8}
+html.dark-mode .classic-board .board-paper th,html.dark-mode .classic-board .board-paper td,html.dark-mode .classic-board .board-paper .profile-link{color:#123f2d}
+@media(max-width:600px){.classic-board .board-meta{font-size:10px;letter-spacing:.7px}.classic-board .board-title h2{letter-spacing:2px}.classic-board .board-frame{padding:0 6px}.classic-board .board-frame:before,.classic-board .board-frame:after{width:6px;bottom:17px}.classic-board .board-plinth{height:18px;margin:0 -6px}.classic-board .board-paper td{font-size:15px;padding:7px 5px}.classic-board .board-paper td:nth-child(2) .profile-link{font-size:13px}.classic-board .board-paper th{font-size:10px}}
