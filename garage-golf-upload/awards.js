@@ -9,12 +9,13 @@ function calculate(players,weeks,rounds,settings,score,ctp=[],aces=[]){
  const complete=w=>new Set((byWeek.get(w)||[]).map(r=>r.player_id)).size===players.length;
  function award(kind,w,rows,value,provisional){for(const r of rows)out.push({kind,week:w,player_id:r.player_id,value:value(r),provisional});}
  for(const w of [...opened].sort((a,b)=>a-b)){
-  const rs=byWeek.get(w);if(!rs.length)continue;
-  const low=Math.min(...rs.map(r=>r.strokes));award("low",w,rs.filter(r=>r.strokes===low),r=>r.strokes,!complete(w));
-  const heart=rs.filter(r=>r.strokes===low+1);award("heart",w,heart,r=>r.strokes,!complete(w));
+  const rs=byWeek.get(w);
   const ctpRows=ctp.filter(r=>r.week===w&&ids.has(r.player_id)&&r.on_green&&Number.isFinite(r.distance_inches));
   if(ctpRows.length){const min=Math.min(...ctpRows.map(r=>r.distance_inches));award("sniper",w,ctpRows.filter(r=>r.distance_inches===min),r=>r.distance_inches,ctp.filter(r=>r.week===w&&ids.has(r.player_id)).length<players.length);}
   const aceRows=aces.filter(r=>r.week===w&&ids.has(r.player_id));award("ace",w,aceRows,r=>({source:r.source,hole:r.hole}),false);
+  if(!rs.length)continue;
+  const low=Math.min(...rs.map(r=>r.strokes));award("low",w,rs.filter(r=>r.strokes===low),r=>r.strokes,!complete(w));
+  const heart=rs.filter(r=>r.strokes===low+1);award("heart",w,heart,r=>r.strokes,!complete(w));
   if(!opened.has(w-1))continue;
   const prior=new Map(byWeek.get(w-1).map(r=>[r.player_id,r.strokes]));
   const pairs=rs.filter(r=>prior.has(r.player_id)).map(r=>({...r,previous:prior.get(r.player_id),delta:r.strokes-prior.get(r.player_id)}));
