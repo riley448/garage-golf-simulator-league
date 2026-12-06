@@ -39,7 +39,7 @@ function calculate(players,weeks,rounds,settings,score,ctp=[],aces=[]){
    award("dealer",current,leaders.map(r=>({player_id:r.id,points:r.points})),r=>r.points,provisional);
   }
  }
- if(settings.season_finalized&&settings.method==="points"&&weeks.length&&weeks.every(w=>w.finalized&&w.is_open&&w.week<=current&&complete(w))){
+ if(settings.season_finalized&&settings.method==="points"&&weeks.length&&weeks.every(w=>w.finalized&&w.is_open&&w.week<=current&&complete(w.week))){
  const leaders=score.standings(players,weeks,valid,"points",!!settings.handicap,current).filter(r=>r.rank===1&&r.points>0);
  award("jacket",current,leaders.map(r=>({player_id:r.id,points:r.points})),r=>r.points,false);
  }
