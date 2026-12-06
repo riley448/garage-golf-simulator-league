@@ -63,9 +63,9 @@ html.dark-mode{color-scheme:dark;--deep:#11291e;--panel:#183729;--line:#43624b;-
 .classic-board .board-frame{position:relative;padding:0 10px;filter:drop-shadow(0 5px 5px #143c2820)}
 .classic-board .board-frame:before,.classic-board .board-frame:after{content:"";position:absolute;top:clamp(41px,7vw,75px);bottom:21px;width:10px;background:linear-gradient(90deg,#aeb7ad,#fff 35%,#dbe0da 75%,#8f9c90);border:1px solid #809084;z-index:1}
 .classic-board .board-frame:before{left:0;border-radius:5px 5px 0 0}.classic-board .board-frame:after{right:0;border-radius:5px 5px 0 0}
-.classic-board .board-title{position:relative;display:grid;place-items:center;height:clamp(60px,10vw,104px);padding:0;margin:0 0 -1px;background:none}
+.classic-board .board-title{position:relative;display:block;height:clamp(60px,10vw,104px);padding:0;margin:0 0 -1px;background:none}
 .classic-board .board-title svg{position:absolute;inset:0;width:100%;height:100%}
-.classic-board .board-title h2{position:relative;margin:12px 0 0;color:#123f2d;font:900 clamp(28px,5.2vw,52px)/1 Arial,Helvetica,sans-serif;letter-spacing:3px;text-shadow:none}
+.classic-board .board-title h2{position:absolute;top:54%;left:0;right:0;width:100%;transform:translateY(-50%);margin:0;padding:0;text-align:center;white-space:nowrap;color:#123f2d;font:900 clamp(28px,5.2vw,52px)/1 Arial,Helvetica,sans-serif;letter-spacing:3px;text-shadow:none}
 .classic-board .board-paper{background:#fff;color:#122d22;border:1px solid #183c2a;border-top:0}
 .classic-board .board-caption{background:#fff;color:#183c2a;font:800 11px/1.3 Arial,sans-serif;letter-spacing:.85px;padding:7px;border-bottom:1px solid #183c2a}
 .classic-board .board-paper table{width:100%;min-width:720px;border-collapse:collapse;table-layout:auto;background:#fff}
