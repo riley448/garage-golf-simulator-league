@@ -40,3 +40,5 @@ input,select{background:#fffdf7;color:#163c2c;border-color:#b9b19c}
 .award-status{border:1px solid #c9b57b;border-radius:20px;color:#65501b;padding:3px 9px;font-size:11px}
 .award-winner{text-align:center;display:flex;flex-direction:column;gap:8px}.award-winner>.profile-link{padding:5px}
 @media(max-width:520px){.award-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.award-tile{padding:8px 4px}.award-tile>b{font-size:15px}}
+
+.award-svg{display:block;width:100%;height:100%;filter:drop-shadow(0 3px 3px #163c2c25)}
