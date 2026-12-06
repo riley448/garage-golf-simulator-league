@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Garage Golf League",
+  "short_name": "Garage Golf",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "theme_color": "#123f2d",
+  "background_color": "#fffdf5",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/league-crest.webp",
+      "sizes": "480x480",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}
