@@ -10,5 +10,27 @@ function standings(players,weeks,rounds,method='total',handicap=false,current=Ma
 const rows=players.map(p=>{const all=rounds.filter(r=>r.player_id===p.id);const rs=eligible.filter(r=>r.player_id===p.id);const valid=rs.filter(r=>!handicap||r.net!=null);const gross=rs.reduce((s,r)=>s+r.strokes,0);const total=valid.reduce((s,r)=>s+(handicap?r.net:r.strokes),0);return {...p,played:rs.length,allPlayed:all.length,gross:rs.length?gross:null,total:valid.length?total:null,avg:valid.length?total/valid.length:null,points:pts[p.id]||0,complete:opened.length>0&&valid.length===opened.length,handicap:handicap?handicapFor(all,weeks,current+1):null,provisional:handicap&&(valid.some(r=>r.provisional||r.estimated)||all.filter(r=>r.week<=current).some(r=>course(weeks.find(w=>w.week===r.week)).estimated))};});const key=method==='average'?'avg':method==='points'?'points':'total';return [...rank(rows.filter(x=>x.complete),key,method==='points'),...rows.filter(x=>!x.complete).sort((a,b)=>b.played-a.played||a.name.localeCompare(b.name)).map(x=>({...x,rank:null}))];}
 function closest(players,entries,week){const rows=entries.filter(r=>r.week===week).map(r=>({...r,name:players.find(p=>p.id===r.player_id)?.name||''}));return [...rank(rows.filter(r=>r.on_green),'distance_inches'),...rows.filter(r=>!r.on_green).map(r=>({...r,rank:null}))];}
 function ctpSeason(players,entries,weeks,current=Math.max(0,...weeks.map(w=>w.week))){const open=new Set(weeks.filter(w=>w.is_open&&w.week<=current).map(w=>w.week));return rank(players.map(p=>{const valid=entries.filter(r=>r.player_id===p.id&&r.on_green&&open.has(r.week));let wins=0;for(const w of open)if(closest(players,entries,w).some(r=>r.player_id===p.id&&r.rank===1))wins++;return {...p,wins,qualifying:valid.length,best:valid.length?Math.min(...valid.map(r=>r.distance_inches)):null};}),'wins',true).map(r=>({...r,rank:r.wins?r.rank:null}));}
-const api={rank,course,differential,handicapFor,adjusted,standings,weekly,closest,ctpSeason};if(typeof module!=='undefined')module.exports=api;else root.GolfScore=api;
+function awards(players,weeks,rounds,settings={},current=Math.max(0,...weeks.map(w=>w.week))){
+ const ids=new Set(players.map(p=>p.id)), open=weeks.filter(w=>w.is_open&&w.week<=current).map(w=>w.week).sort((a,b)=>a-b), openSet=new Set(open);
+ const entries=rounds.filter(r=>ids.has(r.player_id)&&openSet.has(r.week)&&Number.isFinite(Number(r.strokes))&&r.strokes!=null).map(r=>({...r,strokes:Number(r.strokes)}));
+ const byWeek=new Map(open.map(w=>[w,entries.filter(r=>r.week===w)]));
+ const complete=w=>players.length>0&&new Set((byWeek.get(w)||[]).map(r=>r.player_id)).size===players.length;
+ const result=[];
+ function winners(kind,w,rows,key,small,provisional){if(!rows.length)return;const best=(small?Math.min:Math.max)(...rows.map(r=>r[key]));for(const r of rows.filter(r=>r[key]===best))result.push({kind,week:w,player_id:r.player_id,value:best,provisional});}
+ for(const w of open){
+  const rows=byWeek.get(w)||[];winners('low',w,rows,'strokes',true,!complete(w));
+  if(!openSet.has(w-1))continue;
+  const prior=new Map((byWeek.get(w-1)||[]).map(r=>[r.player_id,r.strokes]));
+  const changes=rows.filter(r=>prior.has(r.player_id)).map(r=>({...r,change:r.strokes-prior.get(r.player_id)}));
+  winners('blow-up',w,changes.filter(r=>r.change>0),'change',false,!complete(w)||!complete(w-1));
+  winners('sandbagger',w,changes.filter(r=>r.change<0),'change',true,!complete(w)||!complete(w-1));
+ }
+ if(settings.method==='points'){
+  const h=!!settings.handicap,rows=standings(players,weeks,entries,'points',h,current),competitive=open.filter(w=>!h||w>=3);
+  const pending=competitive.some(w=>!complete(w))||(h&&(open.some(w=>!complete(w))||adjusted(entries,weeks).some(r=>r.week>=3&&(r.estimated||r.provisional||r.net==null))));
+  winners('points-dealer',current,rows.filter(r=>r.points>0).map(r=>({player_id:r.id,points:r.points})),'points',false,pending);
+ }
+ return result;
+}
+const api={rank,course,differential,handicapFor,adjusted,standings,weekly,closest,ctpSeason,awards};if(typeof module!=='undefined')module.exports=api;else root.GolfScore=api;
 })(globalThis);
