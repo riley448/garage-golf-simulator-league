@@ -30,7 +30,7 @@ function trendChart(rs){if(rs.length<2)return '<p class="muted">Trends appear af
 function personalDashboard(){const p=me;if(!p)return '';const missing=missingRounds(p),next=data.weeks.find(w=>w.is_open&&!data.rounds.some(r=>r.player_id===p.id&&r.week===w.week));return card('My league dashboard',avatar(p)+' <b>'+esc(p.name)+'</b><p>'+ (missing.length?'Rounds to make up: '+missing.join(', '):'You are caught up!')+'</p><p class="muted">'+(next?'Next available round: Week '+next.week+' · '+esc(next.course):'All available rounds submitted.')+'</p><a class="button" href="#submit">Submit scores</a> '+profileLink(p.id,'My profile'));}
 let ghinPrivate=[],ghinHistory=[];
 function displayIndex(value){if(value==null)return 'Not entered';const n=Number(value);return n<0?'+'+Math.abs(n).toFixed(1):n.toFixed(1);}
-function parseIndex(value){const v=value.trim();if(!v)return null;if(!/^(?:\\+)?\\d{1,2}(?:\\.\\d)?$/.test(v))throw Error('Enter an index such as 7.7 or +1.2.');const n=v.startsWith('+')?-Number(v.slice(1)):Number(v);if(Math.abs(n)>54)throw Error('Index cannot exceed 54.0.');return n;}
+function parseIndex(value){const v=value.trim();if(!v)return null;if(!/^[+]?[0-9]{1,2}([.][0-9])?$/.test(v))throw Error('Enter an index such as 7.7 or +1.2.');const n=v.startsWith('+')?-Number(v.slice(1)):Number(v);if(Math.abs(n)>54)throw Error('Index cannot exceed 54.0.');return n;}
 function outdoorHandicapCard(p,hcp){
  const row=(data.outdoor||[]).find(x=>x.player_id===p.id),canEdit=!!me&&(me.id===p.id||me.is_admin),membership=canEdit?ghinPrivate.find(x=>x.player_id===p.id):null;
  const date=value=>value?new Date(value).toLocaleDateString('en-US',{timeZone:'America/Detroit'}):'—';
