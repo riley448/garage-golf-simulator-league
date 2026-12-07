@@ -165,3 +165,6 @@ html.dark-mode .classic-board .board-paper th,html.dark-mode .classic-board .boa
   .brand b{font-size:14px}.home-stats .stat{padding:8px 6px}.home-stats .stat small{font-size:10px}
   .club-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:12px}
 }
+
+/* Outdoor index is intentionally distinct from indoor league handicap. */
+.club-stats.outdoor-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.outdoor-stats b{overflow-wrap:anywhere}.outdoor-stats span{line-height:1.35}.card #ghinForm{margin-top:10px}.card #ghinForm input{max-width:100%}
