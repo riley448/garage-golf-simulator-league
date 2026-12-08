@@ -18,7 +18,7 @@ function clearIdentity(){me=null;ghinPrivate=[];ghinHistory=[];sessionReady=fals
 function expireSession(){authEpoch++;store(null);clearIdentity();show('Your sign-in expired. Request a new sign-in email.',true);}
 function nearExpiry(){return !!session&&(!Number(session.expires_at)||session.expires_at<=Date.now()/1000+90);}
 async function call(path,{method='GET',body,auth=true,prefer}={}){
- if(auth&&nearExpiry()){const ok=await refresh();if(!ok&&session)throw Error('Unable to renew sign-in yet. Try again.');}
+ if(auth&&nearExpiry()){const ok=await refresh();if(!ok)throw Error(session?'Unable to renew sign-in yet. Try again.':'Sign in again to continue.');}
  const h={apikey:cfg.key,'Content-Type':'application/json'};
  if(auth&&session?.access_token)h.Authorization='Bearer '+session.access_token;
  if(prefer)h.Prefer=prefer;
@@ -54,7 +54,7 @@ async function refresh(){
  return refreshPending;
 }
 async function maintainSession(){if(!configured||document.hidden||!session||maintainBusy||(!nearExpiry()&&sessionReady))return;maintainBusy=true;try{const ok=await refresh();if(!ok){if(!session)render();return;}if(!sessionReady){await load();render();}}catch{/* A network error never deletes saved sign-in. */}finally{maintainBusy=false;}}
-async function acceptLogin(s){authEpoch++;store(normalizeSession(s));loginEmail='';await load();if(me){location.hash='submit';show('Signed in. Your session will be remembered on this device.');}render();}
+async function acceptLogin(s){authEpoch++;clearIdentity();store(normalizeSession(s));loginEmail='';await load();if(me){location.hash='submit';show('Signed in. Your session will be remembered on this device.');}render();}
 async function load(){if(!configured)return;const [players,weeks,rounds,ctp,settings,photos,aces,outdoor]=await Promise.all(['players?order=id','weeks?order=week','rounds','ctp','settings?id=eq.1','player_photos','confirmed_aces','outdoor_handicaps?select=player_id,handicap_index,updated_at'].map(t=>call('/rest/v1/'+t)));data={players,weeks,rounds,ctp,photos,aces,outdoor,settings:settings[0]||fallback.settings};clearIdentity();if(session?.access_token){const a=await call('/rest/v1/member_access?select=player_id,email');const user=await call('/auth/v1/user');const match=a.find(x=>x.email.toLowerCase()===user.email?.toLowerCase());me=match?data.players.find(p=>p.id===match.player_id):null;if(me){player=me.id;[ghinPrivate,ghinHistory]=await Promise.all([call('/rest/v1/ghin_memberships?select=player_id,ghin_number'),call('/rest/v1/outdoor_handicap_history?select=player_id,handicap_index,changed_at&order=changed_at.desc&limit=500')]);}else show('Your email is not linked to a league member. Ask Jason or Riley to add it.',true);sessionReady=true;}}
 async function boot(){if(!configured&&location.protocol!=='file:'){try{const r=await fetch('/api/config');if(r.ok){cfg=await r.json();configured=!!(cfg.url&&cfg.key);}}catch{}}if(configured){try{const hash=new URLSearchParams(location.hash.slice(1));if(hash.has('access_token')){const incoming={access_token:hash.get('access_token'),refresh_token:hash.get('refresh_token'),expires_at:Number(hash.get('expires_at')),expires_in:Number(hash.get('expires_in'))};history.replaceState(null,'',location.pathname+'#submit');store(normalizeSession(incoming));}else{session=savedSession();if(hash.has('error')){history.replaceState(null,'',location.pathname+'#login');show('That sign-in link is invalid or expired. Request a new sign-in email.',true);}}if(nearExpiry())await refresh();await load();}catch(e){show('Could not load league data: '+e.message,true);}}else show('Setup preview · No database connected. No scores are stored or submitted.');render();}
 function navigationMarkup(tabs,page,dark){const options=tabs.some(([p])=>p===page)?tabs:[...tabs,[page,page==='login'?'Sign in':'Home']];return '<div class="desktop-nav">'+tabs.map(([p,t])=>'<a class="'+(p===page?'active':'')+'" '+(p===page?'aria-current="page"':'')+' href="#'+p+'">'+esc(t)+'</a>').join('')+'</div><div class="mobile-nav"><label for="mobileNav">Menu</label><select id="mobileNav" aria-label="Navigate league pages">'+options.map(([p,t])=>'<option value="'+esc(p)+'" '+(p===page?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></div><button id="darkToggle" class="secondary" type="button">'+(dark?'Light mode':'Dark mode')+'</button>';}
@@ -85,7 +85,7 @@ async function refreshAwards(){const page=location.hash.slice(1);if(!configured|
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){maintainSession();refreshAwards();}});
 window.addEventListener('pageshow',maintainSession);
 window.addEventListener('online',maintainSession);
-window.addEventListener('storage',e=>{if(e.key!==SESSION_KEY)return;const newer=savedSession();if(newer){session=newer;}else if(session){authEpoch++;session=null;clearIdentity();render();}});
+window.addEventListener('storage',e=>{if(e.key!==SESSION_KEY&&e.key!==null)return;const newer=savedSession();if(newer){if(newer.access_token!==session?.access_token){authEpoch++;session=newer;clearIdentity();render();maintainSession();}}else if(session){authEpoch++;session=null;clearIdentity();render();}});
 setInterval(maintainSession,30000);
 setInterval(refreshAwards,30000);
 
