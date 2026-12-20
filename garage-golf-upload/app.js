@@ -9,14 +9,23 @@ const seasonWeeks=()=>Math.max(1,...data.weeks.map(w=>w.week));
 const MAX_SEASON_WEEKS=104;
 const fmtDist=x=>x==null?'—':Math.floor(x/12)+"′ "+(x%12)+"″";
 const show=(s,e=false)=>{notice=s;error=e;drawNotice()};function drawNotice(){ $('notice').innerHTML=notice?'<div class="notice '+(error?'error':'')+'">'+esc(notice)+'</div>':''; }
-const SESSION_KEY='garage-golf-session';
-let refreshPending=null,authEpoch=0,loginEmail='',sessionReady=false,maintainBusy=false;
-function savedSession(){try{const v=JSON.parse(localStorage.getItem(SESSION_KEY));return v?.access_token&&v?.refresh_token?v:null;}catch{return null;}}
-function store(s){session=s;try{if(s)localStorage.setItem(SESSION_KEY,JSON.stringify(s));else localStorage.removeItem(SESSION_KEY);return true;}catch{if(s)show('Signed in for this visit. Your browser is blocking saved sign-in storage.',true);return false;}}
-function normalizeSession(s){if(!s?.access_token||!s?.refresh_token)throw Error('Sign-in response incomplete. Request a new sign-in email.');return {...s,expires_at:Number(s.expires_at)||Math.floor(Date.now()/1000)+(Number(s.expires_in)||3600)};}
+// Refresh credentials live in first-party, HttpOnly cookies (not JS storage).
+// The former localStorage session is read only for one-time migration.
+const SESSION_KEY='garage-golf-session',AUTH_EVENT_KEY='garage-golf-auth-event';
+let refreshPending=null,authEpoch=0,loginEmail='',sessionReady=false,maintainBusy=false,sessionRestorePending=true,pendingAdopt=null;
+function savedSession(){try{const v=JSON.parse(localStorage.getItem(SESSION_KEY));return v?.refresh_token?v:null;}catch{return null;}}
+function clearLegacy(){try{localStorage.removeItem(SESSION_KEY);}catch{}}
+function signalAuth(){try{localStorage.setItem(AUTH_EVENT_KEY,String(Date.now())+'-'+Math.random());}catch{}}
+function normalizeSession(s){if(!s?.access_token||!Number(s.expires_at))throw Error('Sign-in response was incomplete. Retry the connection.');return {access_token:s.access_token,expires_at:Number(s.expires_at)};}
 function clearIdentity(){me=null;ghinPrivate=[];ghinHistory=[];sessionReady=false;}
-function expireSession(){authEpoch++;store(null);clearIdentity();show('Your sign-in expired. Request a new sign-in email.',true);}
+function expireSession(){authEpoch++;session=null;sessionRestorePending=false;clearLegacy();clearIdentity();show('Your saved session has ended. Sign in with your email and password.',true);}
 function nearExpiry(){return !!session&&(!Number(session.expires_at)||session.expires_at<=Date.now()/1000+90);}
+async function sessionApi(action,body={}){
+ const r=await fetch('/api/session',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...body})});
+ let j;try{j=await r.json();}catch{}
+ if(!r.ok||!j||!Object.hasOwn(j,'session')){const e=Error(j?.error||'Unable to reach the sign-in service. Try again.');e.status=r.status;e.code=j?.code||'';throw e;}
+ return j.session;
+}
 async function call(path,{method='GET',body,auth=true,prefer}={}){
  if(auth&&nearExpiry()){const ok=await refresh();if(!ok)throw Error(session?'Unable to renew sign-in yet. Try again.':'Sign in again to continue.');}
  const h={apikey:cfg.key,'Content-Type':'application/json'};
@@ -27,33 +36,38 @@ async function call(path,{method='GET',body,auth=true,prefer}={}){
  if(!r.ok){const e=Error(j?.msg||j?.message||j?.error_description||j?.error||'Request failed ('+r.status+')');e.status=r.status;e.code=j?.error_code||j?.code||'';throw e;}
  return j;
 }
-async function refresh(){
+async function refresh(force=false){
  if(refreshPending)return refreshPending;
- if(!session?.refresh_token)return false;
+ if(!force&&session&&!nearExpiry())return true;
  const epoch=authEpoch;
  const work=async()=>{
-  if(epoch!==authEpoch||!session)return false;
-  const latest=savedSession();
-  if(latest&&latest.refresh_token!==session.refresh_token){session=latest;if(!nearExpiry())return true;}
-  if(!nearExpiry())return true;
-  const attempted=session.refresh_token;
-  try{
-   const fresh=normalizeSession(await call('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:attempted},auth:false}));
-   if(epoch!==authEpoch||!session)return false;
-   store(fresh);return true;
-  }catch(e){
-   if(epoch!==authEpoch||!session)return false;
-   const newer=savedSession();
-   if(newer&&newer.refresh_token!==attempted){session=newer;return !nearExpiry();}
-   const revoked=['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_not_found','user_banned','invalid_grant'].includes(e.code);
-   if(revoked){expireSession();return false;}
-   throw Error('Could not renew sign-in right now. Your saved session is retained; reconnect and try again.');
+  if(epoch!==authEpoch)return false;
+  if(!force&&session&&!nearExpiry())return true;
+  let next;
+  if(pendingAdopt){
+   try{next=await sessionApi('adopt',{refresh_token:pendingAdopt});pendingAdopt=null;}
+   catch(e){if(e.status!==401&&e.status!==403)throw e;pendingAdopt=null;show('That email link has already been used or expired. You can sign in with your password.',true);}
   }
+  if(!next)next=await sessionApi('restore');
+  const legacy=savedSession();
+  if(!next&&legacy)next=await sessionApi('migrate',{refresh_token:legacy.refresh_token});
+  if(epoch!==authEpoch)return false;
+  sessionRestorePending=false;
+  if(!next){if(session)expireSession();else{clearLegacy();clearIdentity();}return false;}
+  const current=normalizeSession(next);
+  if(session?.access_token!==current.access_token&&!sessionReady)clearIdentity();
+  session=current;clearLegacy();return true;
  };
  refreshPending=Promise.resolve().then(()=>typeof navigator!=='undefined'&&navigator.locks?.request?navigator.locks.request('garage-golf-auth-refresh',work):work()).finally(()=>{refreshPending=null;});
  return refreshPending;
 }
-async function maintainSession(){if(!configured||document.hidden||!session||maintainBusy||(!nearExpiry()&&sessionReady))return;maintainBusy=true;try{const ok=await refresh();if(!ok){if(!session)render();return;}if(!sessionReady){await load();render();}}catch{/* A network error never deletes saved sign-in. */}finally{maintainBusy=false;}}
+async function maintainSession(){
+ if(!configured||document.hidden||maintainBusy||(!session&&!sessionRestorePending)||(!nearExpiry()&&sessionReady&&!sessionRestorePending))return;
+ maintainBusy=true;
+ try{const ok=await refresh(sessionRestorePending||!sessionReady);if(!ok){render();return;}if(!sessionReady){await load();render();}}
+ catch{sessionRestorePending=true;/* Temporary errors never revoke saved sign-in. */}
+ finally{maintainBusy=false;}
+}
 // Verify an unclicked Supabase email link inside this window, rather than
 // navigating to Safari and storing the session in a different browser.
 function emailLinkProof(value){
@@ -65,16 +79,28 @@ function emailLinkProof(value){
  return {token_hash:token,type:'email'};
 }
 async function acceptLogin(s){
- const next=normalizeSession(s);authEpoch++;clearIdentity();const persisted=store(next);loginEmail='';
- try{await load();if(me){location.hash='submit';show(persisted?'Signed in. Garage Golf will remember this device.':'Signed in for this visit. Your browser is blocking saved sign-in storage.',!persisted);}}
+ const next=normalizeSession(s);authEpoch++;clearIdentity();session=next;sessionRestorePending=false;loginEmail='';let persisted=false,unchecked=false;
+ try{const restored=await sessionApi('restore');if(restored){session=normalizeSession(restored);clearLegacy();persisted=true;signalAuth();}}
+ catch{unchecked=true;}
+ try{await load();if(me){location.hash='submit';show(persisted?'Signed in. Garage Golf will remember this device.':unchecked?'Signed in. The saved session could not be checked yet.':'Signed in for this visit. Your browser appears to be blocking sign-in cookies.',!persisted);}}
  catch{show('Signed in, but league data could not load yet. Reconnect and retry; you do not need another email.',true);}
  render();
 }
-function signInPrompt(text){return session?sessionReady?'<p>Your email is not linked to a league member. Ask an administrator to link it.</p>':'<p>Restoring your saved sign-in. Your session is retained.</p><a class="button" href="#login">Check connection</a>':'<p>'+esc(text)+'</p><a class="button" href="#login">Sign in</a>';}
+function signInPrompt(text){return session?sessionReady?'<p>Your email is not linked to a league member. Ask an administrator to link it.</p>':'<p>Restoring your saved sign-in. Your session is retained.</p><a class="button" href="#login">Check connection</a>':sessionRestorePending?'<p>Checking your saved sign-in. If the connection is unavailable, retry.</p><a class="button" href="#login">Check connection</a>':'<p>'+esc(text)+'</p><a class="button" href="#login">Sign in</a>';}
 async function load(){if(!configured)return;const [players,weeks,rounds,ctp,settings,photos,aces,outdoor]=await Promise.all(['players?order=id','weeks?order=week','rounds','ctp','settings?id=eq.1','player_photos','confirmed_aces','outdoor_handicaps?select=player_id,handicap_index,updated_at'].map(t=>call('/rest/v1/'+t)));data={players,weeks,rounds,ctp,photos,aces,outdoor,settings:settings[0]||fallback.settings};clearIdentity();if(session?.access_token){const a=await call('/rest/v1/member_access?select=player_id,email');const user=await call('/auth/v1/user');const match=a.find(x=>x.email.toLowerCase()===user.email?.toLowerCase());me=match?data.players.find(p=>p.id===match.player_id):null;if(me){player=me.id;[ghinPrivate,ghinHistory]=await Promise.all([call('/rest/v1/ghin_memberships?select=player_id,ghin_number'),call('/rest/v1/outdoor_handicap_history?select=player_id,handicap_index,changed_at&order=changed_at.desc&limit=500')]);}else show('Your email is not linked to a league member. Ask Jason or Riley to add it.',true);sessionReady=true;}}
-async function boot(){if(!configured&&location.protocol!=='file:'){try{const r=await fetch('/api/config');if(r.ok){cfg=await r.json();configured=!!(cfg.url&&cfg.key);}}catch{}}if(configured){session=savedSession();try{const hash=new URLSearchParams(location.hash.slice(1));if(hash.has('access_token')){const incoming={access_token:hash.get('access_token'),refresh_token:hash.get('refresh_token'),expires_at:Number(hash.get('expires_at')),expires_in:Number(hash.get('expires_in'))};history.replaceState(null,'',location.pathname+'#submit');store(normalizeSession(incoming));}else{if(hash.has('error')){history.replaceState(null,'',location.pathname+'#login');show('That sign-in link is invalid or expired. Request a new sign-in email.',true);}}if(nearExpiry())await refresh();await load();}catch(e){show(session?'Could not restore league data yet. Your saved sign-in is retained; retry when connected.':'Could not load league data: '+e.message,true);}}else show('Setup preview · No database connected. No scores are stored or submitted.');render();}
+async function boot(){
+ if(!configured&&location.protocol!=='file:'){try{const r=await fetch('/api/config');if(r.ok){cfg=await r.json();configured=!!(cfg.url&&cfg.key);}}catch{}}
+ if(configured){
+  const hash=new URLSearchParams(location.hash.slice(1));
+  if(hash.has('access_token')&&hash.has('refresh_token')){pendingAdopt=hash.get('refresh_token');history.replaceState(null,'',location.pathname+'#submit');}
+  else if(hash.has('error')){history.replaceState(null,'',location.pathname+'#login');show('That email link is invalid or expired. Use your password to sign in.',true);}
+  try{await refresh(true);}catch{sessionRestorePending=true;show('Checking your saved sign-in. Reconnect and try again if needed.',true);}
+  try{await load();}catch(e){show(session?'Could not restore league data yet. Your saved sign-in is retained; retry when connected.':'Could not load league data: '+e.message,true);}
+ }else{sessionRestorePending=false;show('Setup preview · No database connected. No scores are stored or submitted.');}
+ render();
+}
 function navigationMarkup(tabs,page,dark){const options=tabs.some(([p])=>p===page)?tabs:[...tabs,[page,page==='login'?'Sign in':page==='account'?'Account':'Home']];return '<div class="desktop-nav">'+tabs.map(([p,t])=>'<a class="'+(p===page?'active':'')+'" '+(p===page?'aria-current="page"':'')+' href="#'+p+'">'+esc(t)+'</a>').join('')+'</div><div class="mobile-nav"><label for="mobileNav">Menu</label><select id="mobileNav" aria-label="Navigate league pages">'+options.map(([p,t])=>'<option value="'+esc(p)+'" '+(p===page?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></div><button id="darkToggle" class="secondary" type="button">'+(dark?'Light mode':'Dark mode')+'</button>';}
-function render(){let page=location.hash.slice(1)||'home';if(/^trip-(dream|pineview|nightmare|players)$/.test(page))page='trip';const tabs=[['home','Home'],['standings','Standings'],['weekly','Weekly results'],['ctp','Closest to pin'],['schedule','Schedule'],['awards','Awards'],['profiles','Players'],['rules','Rules'],['submit','Submit scores'],['trip','Golf trip']];if(me)tabs.push(['account','Account']);if(me?.is_admin)tabs.push(['admin','Admin']);if(page==='admin'&&!me?.is_admin)page='home';$('nav').innerHTML=navigationMarkup(tabs,page,darkMode);$('mobileNav').onchange=e=>{location.hash='#'+e.target.value;};$('authBtn').textContent=session?'Sign out':'Sign in';const f={home,standings,weekly,ctp,schedule,awards,profiles,rules,submit,admin,login,account,trip:GolfTrip.html};$('app').innerHTML=(f[page]||home)();bind(page);drawNotice();}
+function render(){let page=location.hash.slice(1)||'home';if(/^trip-(dream|pineview|nightmare|players)$/.test(page))page='trip';const tabs=[['home','Home'],['standings','Standings'],['weekly','Weekly results'],['ctp','Closest to pin'],['schedule','Schedule'],['awards','Awards'],['profiles','Players'],['rules','Rules'],['submit','Submit scores'],['trip','Golf trip']];if(me)tabs.push(['account','Account']);if(me?.is_admin)tabs.push(['admin','Admin']);if(page==='admin'&&!me?.is_admin)page='home';$('nav').innerHTML=navigationMarkup(tabs,page,darkMode);$('mobileNav').onchange=e=>{location.hash='#'+e.target.value;};$('authBtn').textContent=session?'Sign out':sessionRestorePending?'Checking sign-in…':'Sign in';const f={home,standings,weekly,ctp,schedule,awards,profiles,rules,submit,admin,login,account,trip:GolfTrip.html};$('app').innerHTML=(f[page]||home)();bind(page);drawNotice();}
 const card=(title,body)=>'<section class="card"><h2>'+title+'</h2>'+body+'</section>';
 const table=(headers,rows)=>'<div class="scroll" tabindex="0" role="region" aria-label="Scrollable results table"><table class="'+(headers[0]==='Pos'&&headers[1]==='Player'?'pin-pos-player':headers[0]==='Player'?'pin-player':'')+'"><thead><tr>'+headers.map((h,i)=>'<th scope="col" aria-sort="none"><button type="button" data-sort-col="'+i+'" style="display:flex;align-items:center;gap:5px;padding:3px 0;background:transparent;border:0;border-radius:2px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer;white-space:nowrap">'+esc(h)+' <span aria-hidden="true" style="opacity:.65" class="sort-arrow">↕</span></button></th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
 function sortValue(text){const v=text.trim();if(!v||/^(?:—|–|-|pending|missed green|n\/a)$/i.test(v))return null;const d=v.match(/^(\d+)\s*′\s*(\d+)\s*″$/);if(d)return Number(d[1])*12+Number(d[2]);const f=v.match(/^(\d+)\/(\d+)$/);if(f)return Number(f[1]);const n=v.replace(/\*$/,'');if(/^[+-]?\d+(?:\.\d+)?$/.test(n))return Number(n);return v;}
@@ -101,15 +127,15 @@ async function refreshAwards(){const page=location.hash.slice(1);if(!configured|
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){maintainSession();refreshAwards();}});
 window.addEventListener('pageshow',maintainSession);
 window.addEventListener('online',maintainSession);
-window.addEventListener('storage',e=>{if(e.key!==SESSION_KEY&&e.key!==null)return;const newer=savedSession();if(newer){if(newer.access_token!==session?.access_token){authEpoch++;session=newer;clearIdentity();render();maintainSession();}}else if(session){authEpoch++;session=null;clearIdentity();render();}});
+window.addEventListener('storage',e=>{if(e.key!==AUTH_EVENT_KEY)return;authEpoch++;session=null;sessionRestorePending=true;clearIdentity();render();maintainSession();});
 setInterval(maintainSession,30000);
 setInterval(refreshAwards,30000);
 
 function rules(){return card('League rules','<div class="rule">9 holes per week · '+seasonWeeks()+' weeks scheduled. Play any assigned course early or make up a past round anytime. Weeks 1–2 establish the nine-hole league handicap; net competition begins Week 3 when enabled. Only earlier league weeks influence each round’s handicap.</div><div class="rule">Concede score is double par. One mulligan per player per round; may be used to get out of a tree or awkward spot without penalty.</div><div class="rule"><b>Putting</b><br>10 ft or less: gimme (1 putt)<br>11–50 ft: 2 putts<br>51+ ft: 3 putts</div><div class="rule"><b>Simulator settings</b><br>Pin position: Easy<br>Lie penalty: Off<br>Altitude: True to the course<br>Greens: Normal<br>Wind: Off</div><div class="rule"><b>Closest to pin</b><br>Five shots per week; closest shot on the green counts. No green hit means no qualifying result. Separate competition.</div><div class="rule">Enter your own round and CTP online; they can be submitted separately. All simulators and physical locations are supported.</div>');}
 function login(){
  if(session&&me)return card('You’re signed in','<p>Garage Golf remembers your session on this device and renews it automatically.</p><a class="button" href="#account">Set or change password</a> <a class="button secondary" href="#submit">Submit scores</a>');
- if(session)return card('Saved sign-in',signInPrompt('Sign in')+(!sessionReady?'<button id="retrySession" type="button">Retry connection</button>':'<p>Use Sign out above if you need to switch accounts.</p>'));
- return card('Sign in with password','<p>Sign in once on each device. Garage Golf remembers you automatically.</p><form id="passwordLoginForm"><label for="passwordEmail">Email</label><input type="email" id="passwordEmail" name="username" required autocomplete="username" value="'+esc(loginEmail)+'"><label for="passwordLogin">Password</label><input type="password" id="passwordLogin" name="password" required autocomplete="current-password"><button '+(!configured?'disabled':'')+'>Sign in</button></form>')+card('First-time sign-in or forgot your password?','<p>Use an email link to sign in. After signing in, go to Account to set or change your password.</p><form id="loginForm"><label for="email">Email</label><input type="email" id="email" required autocomplete="email" value="'+esc(loginEmail)+'"><button '+(!configured?'disabled':'')+'>Send sign-in email</button></form><hr><h3>Using the home-screen app on iPhone?</h3><p>Request the email above. You can paste an unused email sign-in link below. If the email app previews the link, it may be consumed. In that case, sign in from Safari and set a password in Account, then use that password from the home-screen icon.</p><form id="linkForm"><label for="loginLink">Paste the email sign-in link</label><input type="password" id="loginLink" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the copied link"><button>Sign in on this device</button></form><details><summary>Have a sign-in code instead?</summary><form id="codeForm"><label for="codeEmail">Email</label><input type="email" id="codeEmail" required autocomplete="email" value="'+esc(loginEmail)+'"><label for="loginCode">Email code</label><input id="loginCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required><button>Verify code</button></form></details><p class="muted">In a regular browser, you can still open the email link normally. Never share your sign-in link or code with anyone.</p>');
+ if(session||sessionRestorePending)return card('Saved sign-in',signInPrompt('Sign in')+(!sessionReady?'<button id="retrySession" type="button">Retry connection</button>':'<p>Use Sign out above if you need to switch accounts.</p>'));
+ return card('Sign in with password','<p>Sign in once on each device. Garage Golf remembers you automatically.</p><form id="passwordLoginForm"><label for="passwordEmail">Email</label><input type="email" id="passwordEmail" name="username" required autocomplete="username" value="'+esc(loginEmail)+'"><label for="passwordLogin">Password</label><input type="password" id="passwordLogin" name="password" required autocomplete="current-password"><button '+(!configured?'disabled':'')+'>Sign in</button></form>')+card('Account help','<details><summary>First-time sign-in or forgot your password?</summary><p>Use an email link to sign in. After signing in, go to Account to set or change your password.</p><form id="loginForm"><label for="email">Email</label><input type="email" id="email" required autocomplete="email" value="'+esc(loginEmail)+'"><button '+(!configured?'disabled':'')+'>Send sign-in email</button></form><hr><h3>Using the home-screen app on iPhone?</h3><p>Request the email above. You can paste an unused email sign-in link below. If the email app previews the link, it may be consumed. In that case, sign in from Safari and set a password in Account, then use that password from the home-screen icon.</p><form id="linkForm"><label for="loginLink">Paste the email sign-in link</label><input type="password" id="loginLink" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the copied link"><button>Sign in on this device</button></form><details><summary>Have a sign-in code instead?</summary><form id="codeForm"><label for="codeEmail">Email</label><input type="email" id="codeEmail" required autocomplete="email" value="'+esc(loginEmail)+'"><label for="loginCode">Email code</label><input id="loginCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required><button>Verify code</button></form></details><p class="muted">In a regular browser, you can still open the email link normally. Never share your sign-in link or code with anyone.</p></details>');
 }
 function account(){
  if(!me||!session)return card('Account',signInPrompt('Sign in to manage your account.'));
@@ -130,12 +156,12 @@ function admin(){const w=data.weeks.find(x=>x.week===week);return card('League s
 function bind(page){if(page==='trip'){GolfTrip.bind();return;}bindSortableTables();if($('profileId'))$('profileId').onchange=e=>{profileId=Number(e.target.value);render()};if($('awardWeek'))$('awardWeek').onchange=e=>{awardWeek=Number(e.target.value);render()};document.querySelectorAll('[data-profile-id]').forEach(a=>a.onclick=e=>{profileId=Number(a.dataset.profileId);if(location.hash==='#profiles'){e.preventDefault();render();}});if($('week'))$('week').onchange=e=>{week=Number(e.target.value);render()};if($('player'))$('player').onchange=e=>{player=Number(e.target.value);render()};if($('green'))$('green').onchange=e=>{$('distanceFields').hidden=e.target.value!=='yes'};for(let i=0;i<9;i++)if($('h'+i))$('h'+i).oninput=()=>{const hs=Array.from({length:9},(_,j)=>$('h'+j).value);if(hs.every(Boolean))$('strokes').value=hs.reduce((a,b)=>a+Number(b),0)};
 const handle=(id,fn)=>{const f=$(id);if(!f)return;f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;try{if(!configured)throw Error('Database not connected');if(!['loginForm','codeForm','linkForm','passwordLoginForm'].includes(id)&&nearExpiry())await refresh();await fn();}catch(ex){show(ex.message,true)}finally{b.disabled=false;}}};
 bindClubhouse(handle);
-handle('passwordLoginForm',async()=>{const input=$('passwordLogin'),email=$('passwordEmail').value.trim().toLowerCase(),password=input.value;input.value='';try{await acceptLogin(await call('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password},auth:false}));}catch(e){if(e.code==='invalid_credentials'||e.status===400)throw Error('Email or password not accepted. If you have not set a password yet, use the email sign-in option.');throw e;}});
+handle('passwordLoginForm',async()=>{const input=$('passwordLogin'),email=$('passwordEmail').value.trim().toLowerCase(),password=input.value;input.value='';try{await acceptLogin(await sessionApi('password',{email,password}));}catch(e){if(e.code==='invalid_credentials'||e.status===400)throw Error('Email or password not accepted. If you have not set a password yet, use the email sign-in option.');throw e;}});
 handle('passwordSetupForm',async()=>{const p=$('newPassword'),c=$('confirmPassword'),o=$('oldPassword');try{await saveOwnPassword(p.value,c.value,o.value);p.value=c.value=o.value='';show('Password saved. You can now sign in with your email and password from the Garage Golf home-screen app.');}catch(e){if(e.code==='reauthentication_needed'||e.code==='reauthentication_not_valid')throw Error('For security, sign in with a fresh email link before changing your password.');throw e;}});
-handle('loginForm',async()=>{loginEmail=$('email').value.trim().toLowerCase();try{await call('/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin),{method:'POST',body:{email:loginEmail,create_user:true},auth:false});}catch(e){if(e.code==='over_email_send_rate_limit')throw Error('The league has reached its email limit. Wait before requesting another link, or sign in with your password if you previously set one.');throw e;}if($('codeEmail'))$('codeEmail').value=loginEmail;show('Email sent. On iPhone, copy the link without opening it, return here, and paste it below.');});
-handle('linkForm',async()=>{const input=$('loginLink'),proof=emailLinkProof(input.value);input.value='';await acceptLogin(await call('/auth/v1/verify',{method:'POST',body:proof,auth:false}));});
+handle('loginForm',async()=>{loginEmail=$('email').value.trim().toLowerCase();try{await call('/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin),{method:'POST',body:{email:loginEmail,create_user:true},auth:false});}catch(e){if(e.code==='over_email_send_rate_limit')throw Error('The league has reached its email limit. Wait before requesting another link, or sign in with your password if you previously set one.');throw e;}if($('codeEmail'))$('codeEmail').value=loginEmail;show('Email sent. Open it in your browser to set a password, or paste an unused link below.');});
+handle('linkForm',async()=>{const input=$('loginLink'),proof=emailLinkProof(input.value);input.value='';await acceptLogin(await sessionApi('verify',proof));});
 if($('retrySession'))$('retrySession').onclick=async()=>{await maintainSession();if(session&&!sessionReady)show('Still restoring your saved sign-in. Check your connection and try again.',true);};
-handle('codeForm',async()=>{const email=$('codeEmail').value.trim().toLowerCase(),token=$('loginCode').value.trim();if(!/^[0-9]{6,10}$/.test(token))throw Error('Enter the code from your email.');await acceptLogin(await call('/auth/v1/verify',{method:'POST',body:{email,token,type:'email'},auth:false}));});
+handle('codeForm',async()=>{const email=$('codeEmail').value.trim().toLowerCase(),token=$('loginCode').value.trim();if(!/^[0-9]{6,10}$/.test(token))throw Error('Enter the code from your email.');await acceptLogin(await sessionApi('verify',{email,token}));});
 handle('roundForm',async()=>{const hs=Array.from({length:9},(_,i)=>$('h'+i).value);if(hs.some(Boolean)&&!hs.every(Boolean))throw Error('Enter all nine holes or leave all blank.');const holes=hs.every(Boolean)?hs.map(Number):null;const strokes=Number($('strokes').value);if(holes&&holes.reduce((a,b)=>a+b,0)!==strokes)throw Error('Hole scores must sum to the total.');await save('rounds?on_conflict=player_id,week',{player_id:player,week,strokes,holes});});
 handle('ctpForm',async()=>{const g=$('green').value;if(!g)throw Error('Choose a result.');let d=null;if(g==='yes'){if(!$('feet').value||!$('inches').value)throw Error('Enter feet and inches (use zero if needed).');d=Number($('feet').value)*12+Number($('inches').value);}await save('ctp?on_conflict=player_id,week',{player_id:player,week,on_green:g==='yes',distance_inches:d});});
 handle('settingsForm',async()=>save('settings?on_conflict=id',{id:1,method:$('method').value,handicap:$('handicap').checked,current_week:Number($('currentWeek').value),season_start:$('seasonStart').value||null,season_finalized:data.settings.season_finalized||false}));
@@ -143,6 +169,6 @@ handle('addWeekForm',async()=>{if(!me?.is_admin)throw Error('Administrators only
 handle('weekForm',async()=>save('weeks?on_conflict=week',{week,course:$('course').value.trim()||null,side:$('side').value,tees:$('tees').value.trim(),par:$('par').value?Number($('par').value):null,ctp_hole:$('ctpHole').value?Number($('ctpHole').value):null,ctp_tees:$('ctpTees').value.trim(),course_rating:$('courseRating').value?Number($('courseRating').value):null,slope_rating:$('slopeRating').value?Number($('slopeRating').value):null,is_open:!!($('course').value.trim()&&$('tees').value.trim()&&$('ctpHole').value&&$('ctpTees').value.trim())}));
 handle('accessForm',async()=>save('member_access?on_conflict=player_id',{player_id:Number($('member').value),email:$('memberEmail').value.trim().toLowerCase()}));}
 async function save(path,body){await call('/rest/v1/'+path,{method:'POST',body,prefer:'resolution=merge-duplicates,return=minimal'});const selected=player;await load();if(me?.is_admin)player=selected;show('Saved successfully.');render();}
-$('authBtn').onclick=async()=>{if(session){authEpoch++;try{await call('/auth/v1/logout?scope=local',{method:'POST'})}catch{}authEpoch++;store(null);clearIdentity();location.hash='home';show('Signed out.');render()}else location.hash='login'};
+$('authBtn').onclick=async()=>{if(session){const work=async()=>{try{await sessionApi('logout');authEpoch++;session=null;sessionRestorePending=false;clearLegacy();clearIdentity();signalAuth();location.hash='home';show('Signed out of this device.');render();}catch(e){show('Could not sign out. Check your connection and try again.',true);}};if(navigator.locks?.request)await navigator.locks.request('garage-golf-auth-refresh',work);else await work();}else{location.hash='login';if(sessionRestorePending)maintainSession();}};
 window.addEventListener('hashchange',()=>{if(!data.weeks.some(w=>w.week===week&&w.is_open)&&location.hash!=='#admin')week=data.weeks.filter(w=>w.is_open).at(-1)?.week||1;render();if(window.matchMedia('(max-width: 760px)').matches)window.scrollTo(0,0);refreshAwards()});boot();
 
