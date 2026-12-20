@@ -34,7 +34,7 @@ const GolfTrip=(()=>{
  function html(){
   if(owner!==memberKey())reset();
   if(lastRoute!==route()){lastRoute=route();selected=routes.indexOf(route())+1;hole=1;group=1;dirty=false;contestDirty=false;contestKey='ctp_front';contestPlayer=1;mode=route()==='trip-players'?'roster':selected?'score':'overview';}
-  return header()+(me?'<div id="tripBody">'+body()+'</div>':card('Golf trip','<p>Sign in with your league account to view the trip, teams and live scoring.</p><a class="button" href="#login">Sign in</a>'))+(me?'':'<p><a href="#trip">Trip overview</a> · '+courseNames.map((n,i)=>'<a href="'+roundUrl(i+1)+'">'+esc(n)+'</a>').join(' · ')+'</p>');
+  return header()+(me?'<div id="tripBody">'+body()+'</div>':card('Golf trip',signInPrompt('Sign in with your league account to view the trip, teams and live scoring.')))+(me?'':'<p><a href="#trip">Trip overview</a> · '+courseNames.map((n,i)=>'<a href="'+roundUrl(i+1)+'">'+esc(n)+'</a>').join(' · ')+'</p>');
  }
  const links=()=>'<div class="trip-top">'+(route()!=='trip'?'<a href="#trip" class="button secondary" data-trip-nav="#trip">← Trip overview</a>':'')+'<a href="#trip-players" class="button secondary" data-trip-nav="#trip-players">Players &amp; handicaps ('+roster.filter(p=>p.name&&Number.isFinite(p.index)).length+'/8)</a><button class="secondary" id="tripRefresh">Refresh</button><span id="tripSync" class="muted" role="status">'+syncLabel()+'</span></div>';
  function overview(){
