@@ -1,0 +1,25 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const groupId='11111111-1111-1111-1111-111111111111',outingId='22222222-2222-2222-2222-222222222222';
+const players=[{id:1,name:'Riley Test',is_admin:true},{id:2,name:'Jason Test'}],groups=[{id:groupId,owner_id:1,kind:'trip',name:'Northern test',member_ids:[1,2],notes:''}],outings=[{id:outingId,group_id:groupId,title:'Morning round',course:'Example course',play_date:'2027-06-03',tee_time:'08:00',game:'net',tees:'Blue',cancelled:false}],rsvps=[{outing_id:outingId,player_id:1,status:'in'}],journal=[{id:'33333333-3333-3333-3333-333333333333',player_id:1,course:'Example course',play_date:'2026-12-29',holes:18,gross:81,par:72,rating:9,putts:37,gir:12},{id:'44444444-4444-4444-4444-444444444444',player_id:1,course:'example COURSE',play_date:'2026-12-28',holes:9,gross:38,par:36,rating:7}];
+const records={golf_club_groups:groups,golf_club_outings:outings,golf_club_rsvps:rsvps,golf_round_journal:journal};
+const nodes={appDashboardPlans:{innerHTML:''},clubArea:{matches:()=>false},app:{dataset:{page:'home'},innerHTML:''}};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ctx=vm.createContext({console,Date,Intl,location:{hash:'#home'},me:players[0],data:{players,weeks:[{week:1,course:'Test simulator course',is_open:true}],rounds:[],settings:{method:'points'},outdoor:[{player_id:1,handicap_index:7.7}]},currentWeek:()=>1,seasonWeeks:()=>12,document:{hidden:false,querySelectorAll:()=>[]},confirm:()=>true,esc,card:(t,b)=>'<section><h2>'+t+'</h2>'+b+'</section>',signInPrompt:t=>t,$:id=>nodes[id],setInterval:()=>0,show:()=>{},call:async (path,opt)=>{const name=path.split('/').at(-1).split('?')[0];if(opt?.method==='PATCH'){assert.equal(name,'golf_club_outings');assert.equal(opt.body.score_event_id,'55555555-5555-5555-5555-555555555555');return [outings[0]];}return structuredClone(records[name]||[]);}});
+for(const f of ['scoring.js','trip-scoring.js','wolf.js','contests.js','game-engine.js','quick-formats.js','game-ui.js','app-shell.js','club-planner.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),ctx);
+const run=code=>vm.runInContext(code,ctx),wait=()=>new Promise(r=>setImmediate(r));
+(async()=>{
+let h=run('GarageShell.dashboard()');for(const v of ['My league','Play golf','Golf trips','My groups','My rounds','Courses','Test simulator course'])assert(h.includes(v),v);
+h=run('GarageShell.nav("games",false)');assert.equal((h.match(/class="app-tab /g)||[]).length,5);assert(h.includes('aria-current="page"'));
+run('GarageClub.bind("home")');await wait();assert(nodes.appDashboardPlans.innerHTML.includes('Morning round'));
+ctx.location.hash='#trips';h=run('GarageClub.trips()');assert(h.includes('Northern Michigan'));assert(h.includes('Northern test'));
+ctx.location.hash='#plan-'+groupId;h=run('GarageClub.planner()');for(const v of ['Morning round','8:00 AM','In · 1','Jason Test','Set up live scoring','Repeat round'])assert(h.includes(v),v);
+ctx.location.hash='#journal';h=run('GarageClub.journal()');for(const v of ['81','37 putts','12 GIR','9-hole average: 38.0','Edit','Archive'])assert(h.includes(v),v);
+const ranked=run('GarageClub.ranks('+JSON.stringify(journal)+')');assert.equal(ranked.length,1);assert.equal(ranked[0].average,8);assert.equal(ranked[0].best18,81);assert.equal(ranked[0].best9,38);
+ctx.location.hash='#courses';assert(run('GarageClub.courses()').includes('8.0/10'));
+ctx.location.hash='#games';run('GolfGamesHub.html()');ctx.location.hash='#plan-'+groupId;
+run('GolfGamesHub.startTemplate('+JSON.stringify({outing_id:outingId,title:'Morning round',course:'Example course',date:'2027-06-03',game:'net',players:[{name:'Riley Test',index:7.7},{name:'Jason Test',index:10}]})+')');
+h=run('GolfGamesHub.html()');for(const v of ['Morning round','Example course','2027-06-03','Riley Test','Jason Test','7.7','Verify par & stroke index'])assert(h.includes(v),v);
+await run('GarageClub.linkOuting("'+outingId+'","55555555-5555-5555-5555-555555555555")');
+ctx.me=null;assert(!run('GarageClub.journal()').includes('Example course'));assert(!run('GarageClub.trips()').includes('Northern test'));
+console.log('PASS app navigation, league shortcut, itinerary, RSVP display, journal and personal rankings, scorecard prefill from previous Play route, sign-out privacy');
+})().catch(e=>{console.error(e);process.exit(1)});

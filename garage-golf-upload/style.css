@@ -205,3 +205,62 @@ html.dark-mode .classic-board .board-paper th,html.dark-mode .classic-board .boa
 .ryder-side.ryder-1{background:#8a6726}.ryder-side strong{font:700 2.65rem Georgia,serif;line-height:1}.ryder-side span{font-size:.83rem}.ryder-side small{font-weight:700}
 .ryder-match{border:1px solid var(--line,#d7cfb8);border-radius:9px;padding:11px;margin:9px 0}.ryder-match-line{display:grid;grid-template-columns:1fr minmax(70px,.8fr) 1fr;align-items:center;gap:7px;padding:9px 0}
 .ryder-match-line span{text-align:center;font-weight:700;font-size:.85rem}.ryder-match-line span small{display:block;font-weight:400}.ryder-match-line b:last-child{text-align:right}
+
+/* Garage Golf app shell: labeled icons, persistent top-level navigation, thumb-friendly surfaces. */
+:root{--app-radius:18px;--app-shadow:0 5px 18px #1939260b;--app-icon-bg:#e8eee3;--app-icon-ink:#19543d}
+.dark-mode{--app-icon-bg:#203e30;--app-icon-ink:#d9e7cf;--app-shadow:0 5px 18px #0002}
+header .header{padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:10px}
+header .crest{height:48px;width:48px;border-radius:10px}
+.brand b{letter-spacing:1px;font-size:21px}.brand small{font-size:9px;letter-spacing:1.5px}
+#app{min-height:52vh}#app .app-page-heading h1{font:700 clamp(26px,4vw,38px)/1.12 system-ui,-apple-system,sans-serif;letter-spacing:-1px;margin:0 0 5px}
+.app-page-heading{padding:6px 2px 14px}.app-page-heading p{font-size:14px;color:var(--muted);margin:0}
+.app-back{display:inline-flex;align-items:center;min-height:40px;color:var(--blue);font-weight:700;font-size:14px;margin-bottom:4px}
+nav#nav{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid var(--line);margin:12px 0 16px;padding:0 0 8px;overflow:visible}
+.app-tabs{display:flex;align-items:center;gap:9px;flex:1}
+nav#nav .app-tab{display:flex;align-items:center;gap:7px;padding:11px 16px;min-height:46px;border-radius:12px;border:0;color:var(--muted);text-decoration:none;font-size:14px;font-weight:750}
+nav#nav .app-tab.active{background:var(--app-icon-bg);color:var(--app-icon-ink);border:0}
+.app-tab svg,.app-theme svg{width:21px;height:21px;flex:none}.app-theme{display:flex;align-items:center;gap:6px;padding:9px 12px;min-height:44px}
+.app-dashboard{max-width:1100px;margin:auto}.app-feature,.app-trip-card{display:block;border-radius:var(--app-radius);overflow:hidden;padding:24px;background:#144832;background-image:linear-gradient(90deg,#0f3528f5 0%,#153f2dc9 48%,#153f2d5c 100%),url('assets/course-01.webp');background-size:cover;background-position:center 62%;color:#fffdf5;margin-bottom:16px;border:1px solid #30583f}
+.app-feature h2,.app-trip-card h2{font:700 clamp(24px,3.5vw,36px)/1.12 Georgia,serif;color:#fffdf5;margin:9px 0}.app-feature p,.app-trip-card p{font-size:14px;color:#e0e7d9;margin:7px 0 16px}
+.app-kicker{font-size:10px;font-weight:850;letter-spacing:1.4px;color:#f1d975}
+.app-feature-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.app-feature-actions .button{background:#f2d75c;color:#183e2c;border:0;min-height:44px}
+.app-hero-link{display:inline-flex;align-items:center;gap:3px;min-height:44px;color:#fffdf5;font-size:14px;font-weight:750}.app-hero-link svg,.app-text-link svg{width:17px;height:17px}
+.app-launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0 0 18px}
+.app-tile{display:flex;align-items:center;gap:11px;text-decoration:none;padding:14px 12px;min-height:104px;background:var(--panel);color:var(--white);border:1px solid var(--line);border-radius:16px;box-shadow:var(--app-shadow);min-width:0}
+.app-tile>.app-tile-icon,.club-hub-card>.app-tile-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;color:var(--app-icon-ink);background:var(--app-icon-bg);flex:none}
+.app-tile-icon svg{width:27px;height:27px}.app-tile-text{display:flex;flex:1;flex-direction:column;min-width:0;gap:3px}.app-tile-text b{font-size:16px;line-height:1.13}.app-tile-text small{font-size:12px;line-height:1.3;overflow-wrap:anywhere;color:var(--muted)}.app-tile>svg,.club-hub-card>svg{width:17px;height:17px;color:var(--muted);flex:none}
+.app-tile:hover,.club-hub-card:hover{border-color:var(--blue)}.app-tile:active{transform:scale(.98)}
+.app-leaders a{display:flex;align-items:center;gap:10px;color:var(--white);padding:10px 0;min-height:47px;border-bottom:1px solid var(--line)}.app-leaders a b{flex:1}.app-rank{display:grid;place-items:center;min-width:32px;height:32px;background:var(--app-icon-bg);color:var(--app-icon-ink);border-radius:9px;font-weight:800}
+.app-text-link{margin-top:8px;display:inline-flex;align-items:center;gap:4px;font-weight:750;color:var(--blue);min-height:42px}
+.league-tabs{display:flex;gap:6px;overflow:auto;scrollbar-width:thin;padding:0 0 9px;margin:0 0 12px;white-space:nowrap}.league-tabs a{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-weight:700;padding:10px 13px;border-radius:20px;min-height:42px;display:inline-flex;align-items:center}.league-tabs a.active{background:var(--app-icon-bg);border-color:var(--blue);color:var(--app-icon-ink)}
+.club-hub-list,.club-outings{display:grid;gap:10px;margin-bottom:14px}.club-hub-card{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--white);min-height:68px}.club-hub-card div{flex:1;min-width:0}.club-hub-card h3{margin:0 0 4px}.club-hub-card small{display:block;line-height:1.3}
+.club-expand summary,#coFormDetail summary,#cjFormDetail summary{display:flex;gap:7px;align-items:center;font-weight:750;color:var(--blue);cursor:pointer}.club-expand summary svg,#coFormDetail summary svg,#cjFormDetail summary svg{width:20px;height:20px}
+.club-members{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.club-check{display:flex;align-items:center;gap:5px;margin:0;padding:8px;background:var(--deep);border-radius:8px;font-size:13px;min-height:44px;overflow-wrap:anywhere}.club-check input{width:auto}
+.club-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.club-form-grid label{min-width:0}.club-form-grid input{width:100%}
+#clubArea textarea{display:block;width:100%;min-height:76px;border:1px solid var(--line);border-radius:9px;background:var(--deep);color:var(--white);padding:11px;font:inherit;resize:vertical}
+.club-outing{border:1px solid var(--line);background:var(--panel);padding:16px;border-radius:16px}.club-date{display:flex;justify-content:space-between;align-items:center;gap:5px;color:var(--muted);font-weight:650;font-size:13px;margin-bottom:8px}.club-outing h3{font-size:19px;margin:0}.club-outing p{margin:6px 0 10px}.club-note{white-space:pre-wrap;overflow-wrap:anywhere}
+.club-rsvp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.club-rsvp button{min-height:44px;font-size:13px;padding:8px 4px;margin:0}.club-rsvp button.active{background:#1c5b40;color:white;border:1px solid #1c5b40}.club-inline{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.club-inline button{min-height:38px;font-size:12px;margin:0;width:auto}.club-score-button{margin-top:8px}.club-outing.cancelled{opacity:.75}
+.club-journal-row,.club-course-row{display:flex;align-items:flex-start;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.club-journal-row>div:nth-child(2),.club-course-row>div{flex:1;min-width:0}.club-journal-row h3,.club-course-row h3{margin:0 0 3px}.club-round-score{display:grid;place-items:center;border-radius:12px;padding:7px 11px;min-width:60px;background:var(--app-icon-bg);color:var(--app-icon-ink)}.club-round-score b{font-size:24px}.club-round-score small{font-size:10px}.club-rating{font-size:15px;white-space:nowrap;color:var(--blue)}
+.app-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.app-kpi-grid>div{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px 8px;display:grid;gap:3px}.app-kpi-grid b{font-size:25px;color:var(--blue);font-variant-numeric:tabular-nums}.app-kpi-grid small{font-size:11px}
+.gg-setup-step{border:1px solid var(--line);border-radius:13px;padding:13px;margin:12px 0;background:var(--panel)}.gg-setup-step summary{cursor:pointer;font-weight:750;min-height:38px}.gg-save-actions{position:sticky;bottom:80px;background:var(--panel);padding:9px 0;z-index:3;display:flex;align-items:center;gap:8px}.gg-save-actions button{flex:1;margin:0!important;min-height:46px}
+@media(max-width:760px){
+ body{padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+ header .header{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}.header .crest{width:44px;height:44px}.brand b{font-size:19px}.brand small{font-size:9px}
+ nav#nav{position:fixed;z-index:50;left:0;right:0;bottom:0;margin:0;padding:5px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--panel);border:0;border-top:1px solid var(--line);box-shadow:0 -5px 20px #162f2210;gap:4px;align-items:center}
+ .app-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;min-width:0}
+ nav#nav .app-tab{flex-direction:column;gap:3px;font-size:10px;padding:5px 0;min-height:52px;border-radius:11px;justify-content:center}.app-tab svg{width:22px;height:22px}
+ .app-theme{position:absolute;bottom:calc(100% + 5px);right:9px;min-height:36px!important;width:36px;height:36px;padding:6px!important;justify-content:center;background:var(--panel)!important;box-shadow:var(--app-shadow)}.app-theme span{display:none}.app-theme svg{width:19px;height:19px}
+ main.wrap{padding-top:13px;padding-bottom:12px}.wrap{padding-left:13px;padding-right:13px}
+ .app-feature,.app-trip-card{padding:19px 16px;margin-bottom:12px;border-radius:16px}.app-feature h2,.app-trip-card h2{font-size:26px}.app-feature p,.app-trip-card p{font-size:13px}
+ .app-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+ .app-tile{flex-direction:column;align-items:flex-start;gap:6px;min-height:121px;padding:12px}.app-tile>.app-tile-icon{width:40px;height:40px;border-radius:11px}.app-tile-icon svg{width:24px;height:24px}.app-tile>svg{display:none}.app-tile-text b{font-size:15px}.app-tile-text small{font-size:11px}.app-tile-text{flex:0}
+ .league-tabs{margin-top:0}.league-tabs a{min-height:44px;font-size:12px;padding:8px 11px}.card{border-radius:15px}
+ .club-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.club-form-grid label{min-width:0}.club-form-grid input{padding:9px 6px}
+ .club-hub-card h3{font-size:16px}.club-hub-card small{font-size:12px}.club-outing{padding:13px}.club-inline button{min-height:44px}
+ .club-rsvp button{width:auto}.club-course-row{gap:8px}.club-rating{font-size:13px}.club-score-button{width:100%}.club-date{font-size:12px}
+ footer.wrap{padding-bottom:18px!important}.gg-save-actions{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+}
+@media(min-width:761px){.app-dashboard .app-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.gg-save-actions{bottom:10px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.app-tile:active{transform:none}}
+
+.app-profile-theme{display:flex;align-items:center;gap:8px;min-height:44px}.app-profile-theme svg{width:20px;height:20px}@media(max-width:760px){nav#nav .app-theme{display:none}}
