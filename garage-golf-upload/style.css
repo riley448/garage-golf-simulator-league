@@ -264,3 +264,20 @@ nav#nav .app-tab.active{background:var(--app-icon-bg);color:var(--app-icon-ink);
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.app-tile:active{transform:none}}
 
 .app-profile-theme{display:flex;align-items:center;gap:8px;min-height:44px}.app-profile-theme svg{width:20px;height:20px}@media(max-width:760px){nav#nav .app-theme{display:none}}
+
+/* Keep the original Michigan Garage Golf League crest central to the clubhouse brand. */
+header .brand .crest{height:56px;width:56px;flex:0 0 auto;object-fit:contain;background:#fffdf5;border-radius:10px}
+body:has(#app[data-page="home"]) header .brand .crest{height:80px;width:80px;border-radius:12px}
+body:has(#app[data-page="home"]) header .brand b{font-size:25px}
+@media(max-width:760px){
+  header .brand .crest{width:48px;height:48px}
+  body:has(#app[data-page="home"]) header .brand .crest{width:68px;height:68px}
+  body:has(#app[data-page="home"]) header .brand{gap:9px}
+  body:has(#app[data-page="home"]) header .brand b{font-size:clamp(15px,4.6vw,20px);letter-spacing:.25px}
+  body:has(#app[data-page="home"]) header .brand small{font-size:9px;letter-spacing:.6px}
+}
+@media(max-width:360px){
+  body:has(#app[data-page="home"]) header .brand .crest{width:60px;height:60px}
+  body:has(#app[data-page="home"]) header .brand b{font-size:15px}
+  body:has(#app[data-page="home"]) header .brand small{font-size:8px}
+}
