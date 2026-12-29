@@ -1,9 +1,9 @@
 'use strict';
 const GolfTrip=(()=>{
- const T=TripScoring,W=WolfGolf,C=TripContests, routes=['trip-dream','trip-pineview','trip-nightmare'], courseNames=['The Dream','Pineview Highlands','The Nightmare'], dates=['Thu, Jun 3 · Morning','Thu, Jun 3 · Afternoon','Fri, Jun 4 · Morning'];
+ const T=TripScoring,W=WolfGolf,C=TripContests,G=GarageGames,U=GameUI,R=TripRyder, routes=['trip-dream','trip-pineview','trip-nightmare'], courseNames=['The Dream','Pineview Highlands','The Nightmare'], dates=['Thu, Jun 3 · Morning','Thu, Jun 3 · Afternoon','Fri, Jun 4 · Morning'];
  const formatNames={pairs:'2-person best ball',scramble:'4-person scramble',fours:'4-person team · 2 best net scores'};
- const games={net:'Individual net stroke play',team:'Team competition',stableford:'Net Stableford',skins:'Net skins (carryovers)',wolf:'Wolf'};
- let roster=[],rounds=[],scores=[],wolfRows=[],contestRows=[],contestKey='ctp_front',contestPlayer=1,contestDirty=false,selected=0,hole=1,group=1,ready=false,busy=false,loading=false,owner=null,dirty=false,lastSync='',mode='score',err='',lastRoute='';
+ const games={net:'Individual net stroke play',team:'Team competition',stableford:'Net Stableford',skins:'Net skins (carryovers)',wolf:'Wolf',...Object.fromEntries(G.additions.map(k=>[k,G.catalog[k].name]))};
+ let ryder=null,roster=[],rounds=[],scores=[],wolfRows=[],contestRows=[],contestKey='ctp_front',contestPlayer=1,contestDirty=false,selected=0,hole=1,group=1,entryGroup=0,ready=false,busy=false,loading=false,owner=null,dirty=false,lastSync='',mode='score',err='',lastRoute='';
  const nfmt=n=>n==null?'—':n>0?'+'+n:n===0?'E':String(n);
  const hfmt=n=>n<0?'+'+Math.abs(n):String(n);
  const route=()=>location.hash.slice(1);
@@ -16,29 +16,61 @@ const GolfTrip=(()=>{
  const wolfDecisions=r=>wolfRows.filter(x=>x.round_id===r.id);
  const hasScores=r=>scores.some(s=>s.round_id===r.id&&s.strokes!=null)||wolfDecisions(r).length>0||contestRows.some(x=>x.round_id===r.id);
  const memberKey=()=>me?.id??null;
- function reset(){roster=[];rounds=[];scores=[];wolfRows=[];contestRows=[];contestDirty=false;contestKey='ctp_front';contestPlayer=1;ready=false;dirty=false;err='';lastSync='';mode='score';owner=memberKey();lastRoute='';}
+ function reset(){ryder=null;roster=[];rounds=[];scores=[];wolfRows=[];contestRows=[];contestDirty=false;contestKey='ctp_front';contestPlayer=1;ready=false;dirty=false;err='';lastSync='';mode='score';owner=memberKey();lastRoute='';}
  async function sync(force=false){
   if(!isPage()||!me||loading||busy||(!force&&document.hidden))return;
   loading=true;const key=memberKey();
   try{
-   const [a,b,c,d,e]=await Promise.all(['golf_trip_roster?id=eq.1','golf_trip_rounds?order=id','golf_trip_scores?select=round_id,slot,hole,strokes,updated_at&order=round_id,slot,hole','golf_trip_wolf?order=round_id,group_no,hole','golf_trip_contest_results?order=round_id,contest,slot'].map(x=>call('/rest/v1/'+x)));
+   const [a,b,c,d,e]=await Promise.all(['golf_trip_roster?id=eq.1','golf_trip_rounds?order=id','golf_trip_scores?order=round_id,slot,hole','golf_trip_wolf?order=round_id,group_no,hole','golf_trip_contest_results?order=round_id,contest,slot'].map(x=>call('/rest/v1/'+x)));
    if(!isPage()||key!==memberKey()||busy)return;
    if(!a.length||b.length!==3)throw Error('Trip data is unavailable.');
-   roster=a[0].roster;rounds=b;scores=c;wolfRows=d;contestRows=e;ready=true;err='';lastSync=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
+   roster=a[0].roster;ryder=a[0].ryder||null;rounds=b;scores=c;wolfRows=d;contestRows=e;ready=true;err='';lastSync=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
    if(!$('tripBody')||force){if(!isDirty()){draw();}else updateLive();}
-   else if(mode==='overview'){draw();}else if(mode==='score'&&!dirty&&!$('tripScore')?.contains(document.activeElement)){drawScore();}else updateLive();
+   else if(mode==='overview'){if(!dirty)draw();else if($('tripSync'))$('tripSync').innerHTML=syncLabel();}else if(mode==='score'&&!dirty&&!$('tripScore')?.contains(document.activeElement)){drawScore();}else updateLive();
   }catch(e){if(key===memberKey()&&isPage()){err=e.message;if(!ready&&!dirty)draw();else updateLive();}}
   finally{loading=false;}
  }
  const header=()=>'<section class="trip-banner"><div class="eyebrow">GARAGE GOLF · NORTHERN MICHIGAN 2027</div><h1>'+esc(selected?courseNames[selected-1]:route()==='trip-players'?'Trip roster':'Golf trip')+'</h1><p>'+esc(selected?dates[selected-1]+' · 18 holes':'June 3–4 · 8 golfers · 54 holes')+'</p></section>';
  function html(){
   if(owner!==memberKey())reset();
-  if(lastRoute!==route()){lastRoute=route();selected=routes.indexOf(route())+1;hole=1;group=1;dirty=false;contestDirty=false;contestKey='ctp_front';contestPlayer=1;mode=route()==='trip-players'?'roster':selected?'score':'overview';}
+  if(lastRoute!==route()){lastRoute=route();selected=routes.indexOf(route())+1;hole=1;group=1;entryGroup=0;dirty=false;contestDirty=false;contestKey='ctp_front';contestPlayer=1;mode=route()==='trip-players'?'roster':selected?'score':'overview';}
   return header()+(me?'<div id="tripBody">'+body()+'</div>':card('Golf trip',signInPrompt('Sign in with your league account to view the trip, teams and live scoring.')))+(me?'':'<p><a href="#trip">Trip overview</a> · '+courseNames.map((n,i)=>'<a href="'+roundUrl(i+1)+'">'+esc(n)+'</a>').join(' · ')+'</p>');
  }
- const links=()=>'<div class="trip-top">'+(route()!=='trip'?'<a href="#trip" class="button secondary" data-trip-nav="#trip">← Trip overview</a>':'')+'<a href="#trip-players" class="button secondary" data-trip-nav="#trip-players">Players &amp; handicaps ('+roster.filter(p=>p.name&&Number.isFinite(p.index)).length+'/8)</a><button class="secondary" id="tripRefresh">Refresh</button><span id="tripSync" class="muted" role="status">'+syncLabel()+'</span></div>';
+ const links=()=>'<div class="trip-top">'+(route()!=='trip'?'<a href="#trip" class="button secondary" data-trip-nav="#trip">← Trip overview</a>':'')+'<a href="#trip-players" class="button secondary" data-trip-nav="#trip-players">Players &amp; handicaps ('+roster.filter(p=>p.name&&Number.isFinite(p.index)).length+'/8)</a><a href="#games" class="button secondary">Games library</a><button class="secondary" id="tripRefresh">Refresh</button><span id="tripSync" class="muted" role="status">'+syncLabel()+'</span></div>';
  function overview(){
-  return '<div class="trip-overview">'+[1,2].map(day=>'<section class="card"><h2>'+ (day===1?'Thursday, June 3':'Friday, June 4')+'</h2><div class="trip-rounds">'+rounds.filter(r=>day===1?r.id<=2:r.id===3).map(r=>'<a href="'+roundUrl(r.id)+'" class="trip-round" data-trip-nav="'+roundUrl(r.id)+'"><small>'+esc(dates[r.id-1])+'</small><b>'+esc(r.course)+'</b><span>'+esc(r.tee)+' tees · '+esc(W.enabled(r)?'Wolf · '+(W.scramble(r)?'scramble':'best ball'):formatNames[r.format])+'</span><span>'+esc(r.finalized?'Finalized':hasScores(r)?'Live scoring':r.roster.length?'Teams ready':'Setup pending')+' · Open round →</span></a>').join('')+'</div></section>').join('')+'</div>';
+  const complete=r=>W.scramble(r)?W.stats(r,wolfDecisions(r),scores.filter(s=>s.round_id===r.id)).reduce((n,g)=>n+g.complete,0):scores.filter(s=>s.round_id===r.id&&s.strokes!=null).length;
+  const total=r=>W.scramble(r)?36:r.format==='scramble'?36:144;
+  const progress=rounds.reduce((n,r)=>n+complete(r),0),targets=rounds.reduce((n,r)=>n+total(r),0);
+  const summaries=rounds.map(r=>{
+   const ss=scores.filter(s=>s.round_id===r.id),stat=T.stats(r,ss);
+   const row=(r.format==='scramble'?stat.teams:stat.individuals).filter(x=>x.holes>0).sort(order)[0];
+   const wolf=W.enabled(r)?W.stats(r,wolfDecisions(r),ss):[];
+   const names=wolf.filter(g=>g.complete).map(g=>'G'+g.group+': '+g.players.filter(x=>x.points===g.players[0].points).map(x=>x.name).join(' / ')+' ('+g.players[0].points+' pts)');
+   const lead=W.enabled(r)&&names.length?names.join(' · '):row?row.name+' · '+nfmt(row.toPar)+' net ('+row.holes+' thru)':'No scores entered';
+   return '<a href="'+roundUrl(r.id)+'" class="trip-round gg-round" data-trip-nav="'+roundUrl(r.id)+'"><small>'+esc(dates[r.id-1])+'</small><b>'+esc(r.course)+'</b><span>'+esc(r.tee)+' tees · '+esc(r.finalized?'Finalized':hasScores(r)?'In progress':r.roster.length?'Ready to play':'Setup pending')+'</span><div class="gg-progress" aria-label="Score entry progress"><span style="width:'+Math.round(100*complete(r)/total(r))+'%"></span></div><span>'+complete(r)+'/'+total(r)+' '+(W.scramble(r)?'group holes':'score cells')+' · '+esc(lead)+'</span><small>'+esc(r.games.map(g=>games[g]||g).join(' · '))+'</small><span class="gg-open">Open round →</span></a>';
+  });
+  const distance=[];
+  for(const r of rounds)for(const def of C.definitions(r)){const ranking=C.ranks(r,contestRows,def);if(ranking.leaders.length)distance.push([r.course,def.short,ranking.leaders.map(x=>x.name).join(' / '),C.fmt(ranking.leaders[0].result.distance_inches),r.finalized?'Final':'Live']);}
+  const cupRounds=rounds.filter(r=>r.championship_game),cupScores=new Map(),cupStatus=[];
+  for(const r of rounds){const ss=scores.filter(s=>s.round_id===r.id),pts=G.cup(r,ss,W.enabled(r)?W.stats(r,wolfDecisions(r),ss):[]);cupStatus.push([r.course,r.championship_game?games[r.championship_game]||r.championship_game:'Not decided',pts.length?'Final':r.championship_game?'Pending':'Not counted']);for(const x of pts){const p=r.roster.find(y=>y.id===x.id);const prev=cupScores.get(p.name)||{name:p.name,points:0,rounds:0};prev.points+=x.points;prev.rounds++;cupScores.set(p.name,prev);}}
+  const cupHtml=listTable(['Course','Cup game','Status'],cupStatus)+(cupScores.size?listTable(['Golfer','Final rounds','Cup points'],Array.from(cupScores.values()).sort((a,b)=>b.points-a.points).map(x=>[x.name,x.rounds,x.points])):'<p class="muted">No finalized cup rounds yet.</p>')+'<p class="muted">Opt in by selecting a championship game in each round setting before play. Each selected round carries the same 8-to-1 placement scale; ties share points, groups are normalized independently, and team placements are shared by their members. Only finalized complete results count.</p>';
+  const stats=rounds.filter(r=>r.format!=='scramble'&&!W.scramble(r)).flatMap(r=>G.awards(r,scores.filter(s=>s.round_id===r.id)));
+  const byName=new Map();for(const p of stats){const v=byName.get(p.name)||{name:p.name,holes:0,birdies:0,gir:0,girRecorded:0,putts:0,puttRecorded:0,three:0};for(const k of ['holes','birdies','gir','girRecorded','putts','puttRecorded','three'])v[k]+=p[k];byName.set(p.name,v);}
+  return ryderPanel()+'<section class="card gg-trip-summary"><div class="gg-kpis"><div><small>GOLFERS</small><strong>'+roster.filter(p=>p.name).length+'/8</strong></div><div><small>ROUNDS FINAL</small><strong>'+rounds.filter(r=>r.finalized).length+'/3</strong></div><div><small>SCORE ENTRY</small><strong>'+Math.round(100*progress/targets)+'%</strong></div></div><p class="muted">One board across all three rounds. Leaders are provisional until the round is finalized. Different games retain their own scoring units.</p></section><div class="trip-overview">'+[1,2].map(day=>'<section class="card"><h2>'+ (day===1?'Thursday, June 3':'Friday, June 4')+'</h2><div class="trip-rounds">'+(day===1?summaries.slice(0,2).join(''):summaries[2])+'</div></section>').join('')+'</div>'+card('Trip challenge leaders',distance.length?listTable(['Course','Challenge','Leader','Distance','Status'],distance):'<p class="muted">Closest-to-pin and longest-putt leaders appear as results are recorded.</p>')+card('Trip individual stats',byName.size&&Array.from(byName.values()).some(x=>x.holes)?listTable(['Golfer','Holes','Birdies','GIR','Putts','3+ putts'],Array.from(byName.values()).sort((a,b)=>b.birdies-a.birdies).map(x=>[x.name,x.holes,x.birdies,x.girRecorded?x.gir+'/'+x.girRecorded:'—',x.puttRecorded?x.putts+' ('+x.puttRecorded+'h)':'—',x.puttRecorded?x.three:'—'])):'<p class="muted">Gross birdies and optional scoring stats roll up across the two individual rounds. Scramble scores are kept separate.</p>')+card('Trip championship',cupHtml+'<a class="button secondary" href="#games">Review game rules</a>');
+ }
+ function ryderPanel(roundId=null){
+  const locked=rounds.some(r=>hasScores(r)||r.finalized),name=id=>roster.find(p=>p.id===id)?.name||'Player '+id;
+  if(!ryder){
+   if(roundId)return '';
+   const rules='<p>Two permanent teams of four. The Dream: two 2v2 net best-ball matches (1 point each). Pineview: 4v4 net scramble (2 points). The Nightmare: four net singles (1 each), alongside best-ball Wolf. Halved matches split points. 4½ of 8 wins; 4–4 is a shared cup.</p><p class="muted">Match play uses relative strokes: 90% four-ball, team scramble allowance, 100% singles. This is a custom trip format, not official Ryder Cup rules.</p>';
+   if(!me.is_admin||locked||roster.length!==8)return card('Ryder Cup-style competition',rules+'<p class="muted">'+(locked?'Setup is locked because trip scoring has begun.':'Save all eight golfers before enabling the competition.')+'</p>');
+   let p;try{p=R.plan(roster,rounds);}catch(e){return card('Ryder Cup-style competition',rules+'<p>'+esc(e.message)+'</p>');}
+   return card('Ryder Cup-style competition',rules+'<form id="ryderSetup"><div class="trip-grid"><label>Team A name<input id="ryderNameA" required maxlength="35" value="Team Green"></label><label>Team B name<input id="ryderNameB" required maxlength="35" value="Team Gold"></label></div><label>Teams<select id="ryderMethod"><option value="auto">Auto-balance by handicap</option><option value="manual">Choose Team A manually</option></select></label><div id="ryderManual" hidden>'+roster.map(x=>'<label class="trip-check"><input type="checkbox" value="'+x.id+'" '+(p.teams[0].includes(x.id)?'checked':'')+'> '+esc(x.name)+' · '+esc(x.index)+'</label>').join('')+'</div><div class="trip-teams">'+p.teams.map((ids,i)=>'<div class="trip-team"><h3>Suggested Team '+(i?'B':'A')+'</h3>'+ids.map(id=>'<div class="trip-player">'+esc(name(id))+'</div>').join('')+'</div>').join('')+'</div><p class="muted">Enabling replaces the round group assignments with these fixed squads and optimized pairings. Existing selected games remain.</p><button type="submit">Enable Ryder Cup</button></form>');
+  }
+  const x=R.results(ryder,rounds,scores);
+  const status=x.complete?(x.winning==null?'Cup halved':ryder.names[x.winning]+' wins the cup'):x.winning!=null?ryder.names[x.winning]+' has clinched the cup':'In progress';
+  const ms=x.matches.filter(m=>!roundId||m.round===roundId);
+  return card(roundId?'Ryder Cup · '+courseNames[roundId-1]:'Garage Golf Ryder Cup','<div class="ryder-board">'+ryder.names.map((n,i)=>'<div class="ryder-side ryder-'+i+'"><small>'+esc(n)+'</small><strong>'+x.points[i]+'</strong><span>'+esc(ryder.teams[i].map(name).join(' · '))+'</span></div>').join('')+'</div><p><b>'+esc(status)+'</b> · '+x.remaining+' points still available · projected '+x.projected.join('–')+' if current leads hold (unstarted excluded).</p>'+(!x.valid?'<p class="notice error">Round groups or formats do not match the Ryder setup. Results withheld for incompatible rounds.</p>':'')+ms.map(m=>'<div class="ryder-match"><small>'+esc(courseNames[m.round-1])+' · '+esc(m.kind==='fourball'?'Best ball':m.kind==='scramble'?'Scramble':'Singles')+' '+m.n+' · '+m.weight+' pt</small><div class="ryder-match-line"><b>'+esc(m.a.map(name).join(' / '))+'</b><span>'+esc(m.winner==null?m.status:ryder.names[m.winner]+' '+m.status)+'<small>'+ (m.closed?'Final match':'Thru '+m.thru)+'</small></span><b>'+esc(m.b.map(name).join(' / '))+'</b></div>'+(roundId?'':'<a href="'+roundUrl(m.round)+'" data-trip-nav="'+roundUrl(m.round)+'">Open scoring →</a>')+(m.detail.length?'<details><summary>Hole results</summary>'+listTable(['Hole','Net A','Net B','Winner'],m.detail)+'</details>':'')+'</div>').join('')+(!roundId&&me.is_admin&&!locked?'<button id="ryderDisable" class="secondary">Disable Ryder Cup</button>':''));
  }
  function body(){
   if(!ready)return card('Trip setup',err?'<p class="muted">'+esc(err)+'</p><button id="tripRefresh">Retry</button>':'<p class="muted">Loading trip…</p>');
@@ -51,13 +83,14 @@ const GolfTrip=(()=>{
  function drawScore(){const sc=$('tripScore');if(!sc)return;const d=sc.querySelector('details');const open=d?.open??true;sc.innerHTML=scoreView(active());if(sc.querySelector('details'))sc.querySelector('details').open=open;bindScore();updateLive();}
  function rosterForm(){
   const rows=Array.from({length:8},(_,i)=>roster.find(p=>p.id===i+1)||{id:i+1,name:'',index:null});
+  if(ryder)return card('Trip roster', '<p>Ryder Cup teams are locked. Disable the competition before changing the roster (only before scoring starts).</p>'+roster.map(p=>'<div class="trip-player"><b>'+esc(p.name)+'</b><span>'+esc(hfmt(p.index))+'</span></div>').join(''));
   if(!me.is_admin)return card('Trip roster','<p class="muted">A league administrator manages trip handicaps. These are separate from simulator scoring.</p>'+rows.map(p=>'<div class="trip-player"><b>'+esc(p.name||'Open spot')+'</b><span>'+esc(p.index==null?'—':hfmt(p.index))+'</span></div>').join('')+'<button id="tripBack" class="secondary">Back to trip</button>');
   return card('Players & trip handicaps','<p class="muted">Enter all eight names and the handicap index you want to use on this trip. Use negative numbers for plus handicaps (e.g. −2 for +2). These do not change GHIN or simulator handicaps.</p><form id="tripRosterForm"><div class="trip-roster-grid">'+rows.map(p=>'<div class="trip-roster-row"><label>Player '+p.id+'<input id="tripName'+p.id+'" maxlength="70" required value="'+esc(p.name)+'" list="tripNames"></label><label>Index<input id="tripIndex'+p.id+'" type="number" min="-10" max="54" step=".1" inputmode="decimal" required value="'+esc(p.index??'')+'"></label></div>').join('')+'</div><datalist id="tripNames">'+data.players.map(p=>'<option value="'+esc(p.name)+'">').join('')+'</datalist><p class="muted">Saving automatically generates balanced teams for all unplayed rounds. Once scoring starts, that round’s roster and teams are frozen.</p><div class="trip-actions"><button type="submit">Save roster & generate teams</button><button type="button" id="tripBack" class="secondary">Cancel</button></div></form>');
  }
  function setupForm(r){
   if(!me.is_admin||!r)return '';
   if(hasScores(r))return card('Round setup locked','<p>Scores or contest decisions have been entered. Settings and handicaps are frozen for fair scoring.</p><button id="tripBack" class="secondary">Back to round</button>');
-  return card('Round setup · '+esc(r.course),'<form id="tripSetup"><div class="trip-grid"><label>Tees<input id="tripTee" required maxlength="30" value="'+esc(r.tee)+'"></label><label>Course rating<input id="tripRating" type="number" min="50" max="85" step=".1" required value="'+r.rating+'"></label><label>Slope<input id="tripSlope" type="number" min="55" max="155" required value="'+r.slope+'"></label><label>Yards<input id="tripYards" type="number" min="3000" max="8500" required value="'+r.yards+'"></label></div><p class="muted">Confirm these numbers against the current course scorecard. Hole handicap ranks must include 1–18 exactly once.</p><details><summary>Edit hole pars & stroke indexes</summary><div class="trip-hole-grid">'+r.pars.map((p,i)=>'<div><b>'+ (i+1)+'</b><label>Par<input id="tp'+i+'" type="number" min="3" max="6" required value="'+p+'"></label><label>Rank<input id="ti'+i+'" type="number" min="1" max="18" required value="'+r.si[i]+'"></label></div>').join('')+'</div></details><label>Team format<select id="tripFormat" '+(r.id===2?'disabled':'')+'><option value="pairs" '+(r.format==='pairs'?'selected':'')+'>2-person best ball</option><option value="fours" '+(r.format==='fours'?'selected':'')+'>4-person two best balls</option><option value="scramble" '+(r.format==='scramble'?'selected':'')+' '+(r.id!==2?'disabled':'')+'>4-person scramble</option></select></label><h3>Games</h3><div id="tripGameOptions">'+Object.entries(games).filter(([k])=>r.format!=='scramble'||['team','skins'].includes(k)).map(([k,v])=>'<label class="trip-check"><input type="checkbox" value="'+k+'" '+(r.games.includes(k)?'checked':'')+'> '+esc(v)+'</label>').join('')+'</div>'+wolfSetup(r)+contestSettings(r)+'<label>Other game rules or notes<textarea id="tripNotes" rows="3" maxlength="3000" placeholder="Add rules for games you decide to play later">'+esc(r.game_notes||'')+'</textarea></label><p class="muted">Team generator evaluates every possible pairing or group of four. Scramble uses the 25/20/15/10% allowance; team best-ball uses 85% of course handicap. Individual net uses 100%.</p><div class="trip-actions"><button type="submit">Save & generate teams</button><button type="button" id="tripBack" class="secondary">Cancel</button></div></form>');
+  return card('Round setup · '+esc(r.course),'<form id="tripSetup"><div class="trip-grid"><label>Tees<input id="tripTee" required maxlength="30" value="'+esc(r.tee)+'"></label><label>Course rating<input id="tripRating" type="number" min="50" max="85" step=".1" required value="'+r.rating+'"></label><label>Slope<input id="tripSlope" type="number" min="55" max="155" required value="'+r.slope+'"></label><label>Yards<input id="tripYards" type="number" min="3000" max="8500" required value="'+r.yards+'"></label></div><p class="muted">Confirm these numbers against the current course scorecard. Hole handicap ranks must include 1–18 exactly once.</p><details><summary>Edit hole pars & stroke indexes</summary><div class="trip-hole-grid">'+r.pars.map((p,i)=>'<div><b>'+ (i+1)+'</b><label>Par<input id="tp'+i+'" type="number" min="3" max="6" required value="'+p+'"></label><label>Rank<input id="ti'+i+'" type="number" min="1" max="18" required value="'+r.si[i]+'"></label></div>').join('')+'</div></details><label>Team format<select id="tripFormat" '+(r.id===2?'disabled':'')+'><option value="pairs" '+(r.format==='pairs'?'selected':'')+'>2-person best ball</option><option value="fours" '+(r.format==='fours'?'selected':'')+'>4-person two best balls</option><option value="scramble" '+(r.format==='scramble'?'selected':'')+' '+(r.id!==2?'disabled':'')+'>4-person scramble</option></select></label><h3>Games</h3><div id="tripGameOptions">'+Object.entries(games).filter(([k])=>r.format!=='scramble'||['team','skins'].includes(k)).map(([k,v])=>'<label class="gg-game-option"><input type="checkbox" value="'+k+'" '+(r.games.includes(k)?'checked':'')+'><span><b>'+esc(v)+'</b><small>'+esc(G.catalog[k]?.desc||'')+'</small></span></label>').join('')+'</div><label>Trip championship scoring<select id="tripCup"><option value="">Not decided / not counted</option>'+G.cupKeys.filter(k=>r.games.includes(k)).map(k=>'<option value="'+k+'" '+(r.championship_game===k?'selected':'')+'>'+esc(games[k]||k)+'</option>').join('')+'</select></label><p class="muted">Optional: count this game toward an equal-weight trip cup after finalizing. Other games remain separate.</p>'+(r.format!=='scramble'?U.settings(r,'tripAdvanced'):'')+wolfSetup(r)+contestSettings(r)+'<label>Other game rules or notes<textarea id="tripNotes" rows="3" maxlength="3000" placeholder="Add rules for games you decide to play later">'+esc(r.game_notes||'')+'</textarea></label><p class="muted">Team generator evaluates every possible pairing or group of four. Scramble uses the 25/20/15/10% allowance; team best-ball uses 85% of course handicap. Individual net uses 100%.</p><div class="trip-actions"><button type="submit">Save & generate teams</button><button type="button" id="tripBack" class="secondary">Cancel</button></div></form>');
  }
  function wolfSetup(r){
   if(r.id===2)return '';
@@ -69,7 +102,7 @@ const GolfTrip=(()=>{
   return '<div class="trip-teams">'+r.teams.map((team,i)=>'<div class="trip-team"><h3>'+(W.enabled(r)?'Foursome '+(i+1)+' · Team '+String.fromCharCode(65+i):'Team '+String.fromCharCode(65+i))+'</h3>'+team.map(id=>{const p=r.roster.find(x=>x.id===id);return '<div class="trip-player"><span>'+esc(p.name)+'</span><b>'+esc(hfmt(T.play(p,r)))+'</b></div>';}).join('')+'<small>'+ (r.format==='scramble'?'Scramble handicap: '+hfmt(T.round(T.scramble(team,r.roster,r))):'Combined course handicap: '+hfmt(T.round(T.sum(team.map(id=>T.course(r.roster.find(p=>p.id===id),r))))))+'</small></div>').join('')+'</div>';
  }
  const entries=r=>r.format==='scramble'?r.teams.map((_,i)=>({id:9+i,name:'Team '+String.fromCharCode(65+i)})):r.roster;
- const visibleEntries=r=>W.enabled(r)?W.rotation(r,group,hole).map(id=>r.roster.find(p=>p.id===id)):entries(r);
+ const visibleEntries=r=>W.enabled(r)?W.rotation(r,group,hole).map(id=>r.roster.find(p=>p.id===id)):entryGroup===0?entries(r):r.format==='scramble'?entries(r).filter(x=>x.id===8+entryGroup):entries(r).filter(x=>G.groups(r)[entryGroup-1]?.includes(x.id));
  const currentWolf=r=>wolfDecisions(r).find(x=>x.group_no===group&&x.hole===hole);
  const playerName=(r,id)=>r.roster.find(p=>p.id===id)?.name||'—';
  function wolfRules(r){
@@ -165,11 +198,11 @@ const GolfTrip=(()=>{
   const source=roundScores();
   const wolfs=W.enabled(r)?W.stats(r,wolfDecisions(r),source):[];
   const holeStatus=r.pars.map((_,i)=>W.enabled(r)?Number(wolfs[group-1].holes[i].result!=null):entries(r).filter(p=>source.some(s=>s.slot===p.id&&s.hole===i+1&&s.strokes!=null)).length);
-  const groupNav=W.enabled(r)?'<div class="wolf-group-switch">'+[1,2].map(g=>'<button type="button" class="'+(group===g?'active':'secondary')+'" data-wolf-group="'+g+'">Foursome '+g+'</button>').join('')+'</div>':'';
+  const groupNav=W.enabled(r)?'<div class="wolf-group-switch">'+[1,2].map(g=>'<button type="button" class="'+(group===g?'active':'secondary')+'" data-wolf-group="'+g+'">Foursome '+g+'</button>').join('')+'</div>':'<div class="gg-filters">'+[0,1,2].map(g=>'<button type="button" class="'+(entryGroup===g?'active':'secondary')+'" data-entry-group="'+g+'">'+(g===0?'All golfers':r.format==='scramble'?'Team '+String.fromCharCode(64+g):'Foursome '+g)+'</button>').join('')+'</div>';
   const controls='<div class="trip-hole-nav"><button type="button" id="tripPrev" class="secondary" '+(hole===1?'disabled':'')+'>← Prev</button><div><strong>Hole '+hole+'</strong><small>Par '+r.pars[hole-1]+' · HCP '+r.si[hole-1]+'</small></div><button type="button" id="tripNext" class="secondary" '+(hole===18?'disabled':'')+'>Next →</button></div><div class="trip-hole-strip">'+r.pars.map((_,i)=>'<button type="button" data-trip-hole="'+(i+1)+'" class="'+(hole===i+1?'active ':'')+(holeStatus[i]===(W.enabled(r)?1:entries(r).length)?'done':'')+'">'+(i+1)+'</button>').join('')+'</div>';
   const inputRows=visibleEntries(r).map(p=>{
-   const old=source.find(s=>s.slot===p.id&&s.hole===hole)?.strokes??'';
-   return '<div class="trip-score-row"><label for="tripS'+p.id+'">'+esc(p.name)+'</label><button type="button" class="secondary trip-adjust" data-adjust="-1" data-slot="'+p.id+'" '+(r.finalized?'disabled':'')+'>−</button><input aria-label="'+esc(p.name)+' strokes" id="tripS'+p.id+'" type="number" inputmode="numeric" min="1" max="30" step="1" placeholder="—" data-original="'+old+'" value="'+old+'" '+(r.finalized?'disabled':'')+'><button type="button" class="secondary trip-adjust" data-adjust="1" data-slot="'+p.id+'" '+(r.finalized?'disabled':'')+'>+</button></div>';
+   const row=source.find(s=>s.slot===p.id&&s.hole===hole),old=row?.strokes??'';
+   return '<div class="trip-score-row"><label for="tripS'+p.id+'">'+esc(p.name)+'</label><button type="button" class="secondary trip-adjust" data-adjust="-1" data-slot="'+p.id+'" '+(r.finalized?'disabled':'')+'>−</button><input aria-label="'+esc(p.name)+' strokes" id="tripS'+p.id+'" type="number" inputmode="numeric" min="1" max="30" step="1" placeholder="—" data-original="'+old+'" data-version="'+esc(row?.updated_at??'')+'" value="'+old+'" '+(r.finalized?'disabled':'')+'><button type="button" class="secondary trip-adjust" data-adjust="1" data-slot="'+p.id+'" '+(r.finalized?'disabled':'')+'>+</button></div>'+(r.format!=='scramble'?U.statInputs(p.id,row,r.pars[hole-1],r.finalized):'');
   }).join('');
   const allComplete=W.enabled(r)?wolfs.every(g=>g.complete===18):holeStatus.every(x=>x===entries(r).length);
   return card(esc(r.course),meta+(r.game_notes?'<p class="trip-rules-note">'+esc(r.game_notes)+'</p>':'')+'<div class="trip-actions">'+setup+(me.is_admin&&(allComplete||r.finalized)?'<button id="tripFinalize" class="secondary">'+(r.finalized?'Reopen':'Finalize')+' round</button>':'')+'</div><div class="trip-actions"><button class="secondary" data-trip-jump="tripEntryCard">Enter scores ↓</button><button class="secondary" data-trip-jump="tripBoard">Live leaderboards ↓</button><button class="secondary" data-trip-jump="tripContests">Side contests ↓</button></div><details open><summary>'+(W.enabled(r)?'Foursomes &amp; course handicaps':'Teams &amp; course handicaps')+'</summary>'+teamList(r)+'</details>')+
@@ -179,13 +212,14 @@ const GolfTrip=(()=>{
  const order=(a,b)=>Number(b.holes===18)-Number(a.holes===18)||(a.toPar??Infinity)-(b.toPar??Infinity)||b.holes-a.holes||a.id-b.id;
  function board(r){
   if(!r?.roster.length||!r.teams.length)return '';
-  const s=T.stats(r,roundScores()),scr=r.format==='scramble',parts=[];
+  const s=T.stats(r,roundScores()),scr=r.format==='scramble',parts=[ryderPanel(r.id)];
   if(W.enabled(r))parts.push(wolfBoards(r));
   if(W.scramble(r))return parts.join('');
   if(r.games.includes('team'))parts.push(card(scr?'Scramble leaderboard':'Team leaderboard',listTable((scr?['Team','Thru','Net vs par','Gross','Net total']:['Team','Thru','Net vs par','Net total']),s.teams.slice().sort(order).map(x=>scr?[x.name,x.holes+'/18',nfmt(x.toPar),x.grossTotal,x.total]:[x.name,x.holes+'/18',nfmt(x.toPar),x.total]))+'<p class="muted">'+(scr?'One gross score per team per hole; net uses the rounded team handicap.':r.format==='pairs'?'Best net ball of each pair; scores count when both members have entered the hole.':'Two lowest net scores of four; scores count when all four members have entered the hole.')+'</p>'));
   if(!scr&&r.games.includes('net'))parts.push(card('Individual leaderboard',listTable(['Player','Thru','Gross','Net vs par','Net'],s.individuals.slice().sort(order).map(x=>[x.name,x.holes+'/18',x.grossTotal,nfmt(x.toPar),x.total]))));
   if(!scr&&r.games.includes('stableford'))parts.push(card('Net Stableford',listTable(['Player','Thru','Points'],s.individuals.slice().sort((a,b)=>b.stableford-a.stableford).map(x=>[x.name,x.holes+'/18',x.stableford]))));
   if(r.games.includes('skins'))parts.push(card('Net skins',listTable([scr?'Team':'Player','Skins'],(scr?s.teams:s.individuals).slice().sort((a,b)=>b.skins-a.skins).map(x=>[x.name,x.skins]))+'<p class="muted">'+s.carry+' carried · '+s.pending+' holes pending complete group scores. Ties carry forward; unclaimed final carry is not awarded.</p>'));
+  if(!scr){parts.push(U.boards(r,roundScores(),G.additions));parts.push(U.awards(r,roundScores()));}
   const rows=entries(r).map(p=>{const vals=r.pars.map((_,i)=>roundScores().find(s=>s.slot===p.id&&s.hole===i+1)?.strokes??null);return [p.name,...vals.map(v=>v??'—'),vals.some(v=>v!=null)?T.sum(vals.filter(v=>v!=null)):'—'];});
   parts.push(card('Full gross scorecard',listTable(['Player/team',...Array.from({length:18},(_,i)=>i+1),'Total'],rows)));
   return parts.join('');
@@ -200,6 +234,18 @@ const GolfTrip=(()=>{
  }
  const patch=(path,body)=>call('/rest/v1/'+path,{method:'PATCH',body,prefer:'return=representation'}).then(rows=>{if(!rows?.length)throw Error('No changes saved. Check your access or refresh.');return rows[0];});
  function bindBody(){
+  if($('ryderSetup')){
+   $('ryderSetup').oninput=()=>{dirty=true;$('ryderManual').hidden=$('ryderMethod').value!=='manual';};
+   $('ryderSetup').onsubmit=e=>{e.preventDefault();write(async()=>{
+    const names=[$('ryderNameA').value.trim(),$('ryderNameB').value.trim()];if(!names.every(Boolean)||names[0].toLowerCase()===names[1].toLowerCase())throw Error('Use different team names.');
+    const manual=$('ryderMethod').value==='manual'?[...document.querySelectorAll('#ryderManual input:checked')].map(x=>Number(x.value)):null;
+    const plan=R.plan(roster,rounds,manual,names);
+    if(!confirm('Enable this Ryder Cup with fixed teams? Existing round games remain selected.'))return;
+    await call('/rest/v1/rpc/set_trip_ryder',{method:'POST',body:{config:plan}});ryder=plan;rounds=rounds.map(r=>({...r,teams:R.groups(plan,r.id),roster:structuredClone(roster)}));dirty=false;draw();
+   });};
+  }
+  $('ryderDisable')?.addEventListener('click',()=>{if(!confirm('Disable the Ryder Cup? Current round teams remain until you regenerate them.'))return;write(async()=>{await call('/rest/v1/rpc/set_trip_ryder',{method:'POST',body:{config:null}});ryder=null;dirty=false;draw();});});
+
   $('tripRefresh')?.addEventListener('click',()=>{if(isDirty()&&!window.confirm('Discard unsaved changes and refresh?'))return;dirty=false;contestDirty=false;sync(true);});
   document.querySelectorAll('[data-trip-nav]').forEach(a=>a.onclick=e=>{e.preventDefault();navigate(a.dataset.tripNav);});
   $('tripBack')?.addEventListener('click',()=>{if(mode==='roster')navigate('#trip');else change(()=>{mode='score';});});
@@ -215,12 +261,12 @@ const GolfTrip=(()=>{
    });};
   }
   if($('tripSetup')){
-   $('tripSetup').oninput=e=>{dirty=true;if(/^tp\d+$/.test(e.target.id))updateContestOptions();};
+   $('tripSetup').oninput=e=>{dirty=true;if(/^tp\d+$/.test(e.target.id))updateContestOptions();if(e.target.closest('#tripGameOptions')){const sel=$('tripCup'),v=sel.value,chosen=[...document.querySelectorAll('#tripGameOptions input:checked')].map(x=>x.value);sel.innerHTML='<option value="">Not decided / not counted</option>'+G.cupKeys.filter(k=>chosen.includes(k)).map(k=>'<option value="'+k+'">'+esc(games[k]||k)+'</option>').join('');sel.value=chosen.includes(v)?v:'';}};
    $('tripSetup').onsubmit=e=>{e.preventDefault();write(async()=>{
     const old=active(),pars=old.pars.map((_,i)=>Number($('tp'+i).value)),si=old.si.map((_,i)=>Number($('ti'+i).value));
     if(new Set(si).size!==18||si.some(x=>!Number.isInteger(x)||x<1||x>18))throw Error('Enter each handicap rank 1–18 exactly once.');
     const r={tee:$('tripTee').value.trim(),rating:Number($('tripRating').value),slope:Number($('tripSlope').value),yards:Number($('tripYards').value),pars,si,format:$('tripFormat').value,games:Array.from(document.querySelectorAll('#tripGameOptions input:checked')).map(c=>c.value),roster:structuredClone(roster)};
-    r.game_notes=$('tripNotes')?.value.trim()||'';
+    r.game_notes=$('tripNotes')?.value.trim()||'';r.game_options=$('tripAdvancedNet')?U.readSettings('tripAdvanced'):G.opts(old);
     r.ctp_front_hole=Number($('contestFront').value);
     r.ctp_back_hole=Number($('contestBack').value);
     r.longest_putt_hole=$('contestPutt').value===''?null:Number($('contestPutt').value);
@@ -232,9 +278,9 @@ const GolfTrip=(()=>{
      if(r.wolf_variant==='scramble'&&r.games.length>1){if(!window.confirm('Scramble Wolf uses only side scores. Turn off other games for this round?'))throw Error('Settings not changed.');r.games=['wolf'];}
     }
     if(!r.tee||!r.games.length)throw Error('Choose tees and at least one game.');
-    if(r.format==='scramble'&&!r.games.includes('team'))r.games.unshift('team');
-    r.teams=r.roster.length===8?T.balance(r.roster,r):[];
-    if(W.enabled(r)&&$('wolfOrder0_0')){
+    if(r.format==='scramble'){r.games=r.games.filter(k=>['team','skins'].includes(k));if(!r.games.includes('team'))r.games.unshift('team');}
+    r.championship_game=r.games.includes($('tripCup')?.value)?$('tripCup').value:null;r.teams=ryder?R.groups(ryder,old.id):r.roster.length===8?T.balance(r.roster,r):[];
+    if(!ryder&&W.enabled(r)&&$('wolfOrder0_0')){
      const chosen=[0,1].map(g=>[0,1,2,3].map(i=>Number($('wolfOrder'+g+'_'+i).value)));
      if(chosen.some(t=>new Set(t).size!==4))throw Error('Choose each golfer exactly once in the tee order.');
      const same=(a,b)=>a.length===b.length&&a.every(id=>b.includes(id));
@@ -248,7 +294,7 @@ const GolfTrip=(()=>{
  function bindScore(){
   $('tripSetupBtn')?.addEventListener('click',()=>change(()=>{mode='setup';}));
   $('tripRosterInline')?.addEventListener('click',()=>navigate('#trip-players'));
-  document.querySelectorAll('[data-wolf-group]').forEach(b=>b.onclick=()=>change(()=>{group=Number(b.dataset.wolfGroup);}));
+  document.querySelectorAll('[data-wolf-group]').forEach(b=>b.onclick=()=>change(()=>{group=Number(b.dataset.wolfGroup);}));document.querySelectorAll('[data-entry-group]').forEach(b=>b.onclick=()=>change(()=>{entryGroup=Number(b.dataset.entryGroup);}));
   bindWolf();
   document.querySelectorAll('[data-trip-jump]').forEach(b=>b.onclick=()=>$(b.dataset.tripJump)?.scrollIntoView({behavior:'smooth',block:'start'}));
   document.querySelectorAll('[data-contest-jump]').forEach(b=>b.onclick=()=>{if(busy)return;if(contestDirty&&!window.confirm('Discard unsaved contest entry?'))return;contestDirty=false;contestKey=b.dataset.contestJump;drawContestForm();$('tripContests')?.scrollIntoView({behavior:'smooth',block:'start'});});
@@ -259,16 +305,24 @@ const GolfTrip=(()=>{
   $('tripFinalize')?.addEventListener('click',()=>{const r=active();const missing=24-contestRows.filter(x=>x.round_id===r.id).length;if(!window.confirm(r.finalized?'Reopen round for score and contest edits?':'Finalize the round and lock scores and contests?'+(missing>0?' '+missing+' individual contest entries are not recorded. Unrecorded golfers will not qualify.':'')))return;write(async()=>{const saved=await patch('golf_trip_rounds?id=eq.'+r.id,{finalized:!r.finalized});rounds=rounds.map(x=>x.id===saved.id?saved:x);draw();});});
   const f=$('tripScoreForm');if(!f)return;f.oninput=()=>{dirty=true;};
   f.onsubmit=e=>{e.preventDefault();write(async()=>{
-   const r=active(),h=hole,changed=visibleEntries(r).map(p=>{const v=$('tripS'+p.id);return {slot:p.id,value:v.value,original:v.dataset.original};}).filter(p=>p.value!==p.original);
-   if(!changed.length)throw Error('No changed scores to save.');
-   // Protect concurrent changes by checking each changed cell against the latest server value.
-   const latest=await call('/rest/v1/golf_trip_scores?round_id=eq.'+r.id+'&hole=eq.'+h);
-   for(const p of changed){const cur=latest.find(x=>x.slot===p.slot)?.strokes??'';if(String(cur)!==p.original)throw Error('Another scorer changed this hole. Refresh before saving that score.');}
-   const payload=changed.map(p=>({round_id:r.id,slot:p.slot,hole:h,strokes:p.value===''?null:Number(p.value)}));
-   if(payload.some(x=>x.strokes!==null&&(!Number.isInteger(x.strokes)||x.strokes<1||x.strokes>30)))throw Error('Use a whole-number score from 1–30.');
-   const saved=await call('/rest/v1/golf_trip_scores?on_conflict=round_id,slot,hole',{method:'POST',body:payload,prefer:'resolution=merge-duplicates,return=representation'});
-   if(saved.length!==payload.length)throw Error('Not all scores were saved.');
-   scores=scores.filter(s=>!saved.some(x=>s.round_id===x.round_id&&s.slot===x.slot&&s.hole===x.hole)).concat(saved);dirty=false;drawScore();
+   const r=active(),h=hole,changed=visibleEntries(r).map(p=>{
+    const el=$('tripS'+p.id),stats=U.readStats(p.id);
+    return {slot:p.id,value:el.value,original:el.dataset.original,version:el.dataset.version,stats};
+   }).filter(p=>p.value!==p.original||p.stats.changed);
+   if(!changed.length)throw Error('No changed scores or stats to save.');
+   const payload=changed.map(p=>{
+    const strokes=p.value===''?null:Number(p.value);
+    if(strokes!=null&&(!Number.isInteger(strokes)||strokes<1||strokes>30))throw Error('Use whole-number scores from 1–30.');
+    if(strokes==null&&Object.values(p.stats.vals).some(x=>x!=null)||p.stats.vals.putts!=null&&p.stats.vals.putts>strokes)throw Error('Enter strokes before stats; putts cannot exceed strokes.');
+    return {...p,body:{strokes,...p.stats.vals}};
+   });
+   for(const p of payload){
+    const path='/rest/v1/golf_trip_scores',where='?round_id=eq.'+r.id+'&slot=eq.'+p.slot+'&hole=eq.'+h+'&updated_at=eq.'+encodeURIComponent(p.version);
+    const saved=p.version?await call(path+where,{method:'PATCH',body:p.body,prefer:'return=representation'}):await call(path,{method:'POST',body:{round_id:r.id,slot:p.slot,hole:h,...p.body},prefer:'return=representation'});
+    if(saved?.length!==1)throw Error('Another scorer changed a cell. Refresh before retrying; earlier saved cells are retained.');
+    scores=scores.filter(s=>!(s.round_id===r.id&&s.slot===p.slot&&s.hole===h)).concat(saved);
+   }
+   dirty=false;drawScore();
   });};
  }
  function bindWolf(){
