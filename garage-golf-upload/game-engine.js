@@ -48,6 +48,7 @@ const GarageGames=(()=>{
   return r.teams?.length?r.teams:[r.roster.map(p=>p.id)];
  };
  const pairs=(r,g)=>{
+  if(g.length===2)return [[g[0]],[g[1]]];
   if(r.format==='pairs'){const a=r.teams.filter(t=>t.every(id=>g.includes(id)));if(a.length===2)return a;}
   const x=[...g].sort((a,b)=>hc(r,a)-hc(r,b)||a-b);return [[x[0],x[3]],[x[1],x[2]]];
  };
@@ -63,7 +64,7 @@ const GarageGames=(()=>{
   const g=catalog[key];if(!g||!g.sizes?.includes(r.roster?.length||8))return false;
   if(r.format==='scramble')return ['team','skins','ctp','putt'].includes(key);
   if(r.games?.includes('wolf')&&r.wolf_variant==='scramble')return ['wolf','ctp','putt'].includes(key);
-  if([...pairKeys,'king','stjames','moneyball','best123'].includes(key)&&r.teams?.length&&groups(r).some(t=>t.length!==4))return false;
+  if([...pairKeys,'king','stjames','moneyball','best123'].includes(key)&&r.teams?.length&&groups(r).some(t=>t.length!==4&&!(t.length===2&&['match','nassau'].includes(key))&&!(t.length===3&&['king','stjames'].includes(key))))return false;
   return true;
  }
  function vegasNumber(a,b,reverse=false){const [lo,hi]=[a,b].sort((x,y)=>x-y);return reverse?hi*10+lo:lo*10+hi;}
@@ -101,7 +102,7 @@ const GarageGames=(()=>{
    for(let h=1;h<=H;h++){
     if(!complete(g,h)){carryState=false;continue;}
     const vs=g.map(id=>val(id,h));const min=Math.min(...vs),w=g.filter((_,i)=>vs[i]===min);
-    if(key==='stjames'){for(const id of g){const v=val(id,h),higher=vs.filter(x=>x<v).length,tied=vs.filter(x=>x===v).length;add(rows,id,T.sum(Array.from({length:tied},(_,i)=>3-higher-i))/tied);}continue;}
+    if(key==='stjames'){for(const id of g){const v=val(id,h),higher=vs.filter(x=>x<v).length,tied=vs.filter(x=>x===v).length;add(rows,id,T.sum(Array.from({length:tied},(_,i)=>g.length-1-higher-i))/tied);}continue;}
     if(key==='king'||key==='rabbit'){
      // Stateful games are only final through the first incomplete hole.
      if(!carryState)continue;g.forEach(id=>add(rows,id,0));
