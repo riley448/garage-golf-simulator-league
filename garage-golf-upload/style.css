@@ -198,3 +198,10 @@ html.dark-mode .classic-board .board-paper th,html.dark-mode .classic-board .boa
 .gg-progress{height:7px;border-radius:8px;background:rgba(150,147,130,.28);overflow:hidden;width:100%;margin:.4rem 0}.gg-progress>span{display:block;background:#2e9163;height:100%;border-radius:8px;min-width:0}
 .gg-round{display:grid;gap:.35rem}.gg-open{font-weight:700}.gg-stats{margin:.1rem 0 .6rem;padding:.25rem .65rem;border-left:3px solid #b6a36d;font-size:.9rem}.gg-stats summary{cursor:pointer}.gg-stats .trip-grid{margin:.55rem 0;grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}.gg-score-cell{border-bottom:1px solid var(--line,#d5cdb5);padding:.3rem 0}.gg-stats input,.gg-stats select{min-width:0;width:100%}
 @media(max-width:550px){.gg-library{grid-template-columns:1fr}.gg-kpis>div{padding:.5rem}.gg-kpis small{font-size:.62rem}.gg-checklist,#tripGameOptions{grid-template-columns:1fr}.gg-filters button{font-size:.88rem}}
+
+/* Ryder competition layout, scoped to trip pages. */
+.ryder-board{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.ryder-side{padding:14px;border-radius:12px;color:#fff;background:#205944;display:grid;gap:6px;align-content:start}
+.ryder-side.ryder-1{background:#8a6726}.ryder-side strong{font:700 2.65rem Georgia,serif;line-height:1}.ryder-side span{font-size:.83rem}.ryder-side small{font-weight:700}
+.ryder-match{border:1px solid var(--line,#d7cfb8);border-radius:9px;padding:11px;margin:9px 0}.ryder-match-line{display:grid;grid-template-columns:1fr minmax(70px,.8fr) 1fr;align-items:center;gap:7px;padding:9px 0}
+.ryder-match-line span{text-align:center;font-weight:700;font-size:.85rem}.ryder-match-line span small{display:block;font-weight:400}.ryder-match-line b:last-child{text-align:right}
