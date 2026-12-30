@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),Deck=require('./round-deck.js'),R=require('./ryder.js');
+const nodes={},attrs={},listeners={};let current='score',busy=false,scrolls=0,marked=false,focus=false;
+function node(id,props={}){const n={id,dataset:{},value:'',hidden:false,tabIndex:0,attributes:{},textContent:'',classList:{toggle(){}},getAttribute(k){return this.attributes[k]},setAttribute(k,v){this.attributes[k]=v},querySelectorAll(){return []},addEventListener(k,fn){listeners[k]=fn},scrollIntoView(){scrolls++},focus(){focus=true},...props};nodes[id]=n;return n;}
+global.document={getElementById:id=>nodes[id]};
+const score=node('testTab-score',{dataset:{rdTab:'score'}}),board=node('testTab-board',{dataset:{rdTab:'board'}}),sp=node('testPane-score'),bp=node('testPane-board',{hidden:true}),input=node('unsaved',{value:'5'}),quick=node('quick',{dataset:{rdScore:'unsaved',rdValue:'4'}});
+score.setAttribute('aria-selected','true');board.setAttribute('aria-selected','false');board.tabIndex=-1;node('testDraft');node('testSyncState');node('testFeedback');const root=node('testDeck',{querySelectorAll:s=>s==='[data-rd-tab]'?[score,board]:s==='[data-rd-score]'?[quick]:[]});
+Deck.bind('test',v=>current=v,()=>!busy);
+board.onclick();assert.equal(current,'board');assert(sp.hidden);assert(!bp.hidden);assert.equal(input.value,'5');assert.equal(board.getAttribute('aria-selected'),'true');
+score.onclick();assert.equal(input.value,'5');assert(!sp.hidden);assert(bp.hidden);
+Deck.bindFast(root,()=>{marked=true;Deck.draft('test',true)});quick.onclick();assert.equal(input.value,'4');assert(marked);assert(nodes.testDraft.textContent.includes('Unsaved changes'));
+board.onclick();assert.equal(input.value,'4');assert.equal(current,'board');
+board.onkeydown({key:'ArrowLeft',preventDefault(){}});assert.equal(current,'score');assert(focus);
+const target={closest:()=>null};listeners.touchstart({touches:[{clientX:200,clientY:50}],target});listeners.touchend({changedTouches:[{clientX:90,clientY:54}]});assert.equal(current,'board');
+listeners.touchstart({touches:[{clientX:90,clientY:40}],target});listeners.touchend({changedTouches:[{clientX:210,clientY:43}]});assert.equal(current,'score');
+listeners.touchstart({touches:[{clientX:200,clientY:20}],target:{closest:()=>({})}});listeners.touchend({changedTouches:[{clientX:40,clientY:23}]});assert.equal(current,'score','horizontal scorecard gesture must not switch');
+listeners.touchstart({touches:[{clientX:200,clientY:20}],target});listeners.touchend({changedTouches:[{clientX:100,clientY:160}]});assert.equal(current,'score','vertical scroll must not switch');
+busy=true;Deck.lock('test',true);board.onclick();assert.equal(current,'score');assert(sp.inert);busy=false;Deck.lock('test',false);assert(!sp.inert);Deck.feedback('test','Saved to server');assert(!nodes.testFeedback.hidden);Deck.syncState('test','Not synced',true);assert.equal(nodes.testSyncState.textContent,'Not synced');
+const html=Deck.workspace('demo','score','<input value="5">','<p>board</p>',true);assert(html.includes('role="tablist"'));assert(html.includes('id="demoPane-board" class="rd-pane" role="tabpanel" aria-labelledby="demoTab-board" hidden'));assert(html.includes('Unsaved changes'));
+const ranked=Deck.ranked([{name:'Unplayed',points:0,thru:0},{name:'A',points:-1,thru:3},{name:'B',points:-1,thru:2},{name:'C',points:1,thru:3}],{unit:'Net vs par',format:Deck.par});assert.equal((ranked.match(/Rank T1/g)||[]).length,2);assert(ranked.indexOf('>A</b>')<ranked.indexOf('>Unplayed</b>'));assert(ranked.includes('+1'));assert(ranked.includes('Unranked'));
+const cup=Deck.cup({names:['Green','Gold'],points:[3.5,2.5],projected:[5,3],remaining:2,total:8,status:'In progress',valid:true,complete:false});assert(cup.includes('1 to win'));assert(cup.includes('2 to win'));assert(cup.includes('4.5 wins'));assert(cup.includes('5 – 3'));assert(cup.includes('2 points undecided'));
+const invalid=Deck.cup({valid:false});assert(invalid.includes('withheld'));assert(!invalid.includes('rd-cup-track'));
+const r={roster:[{id:1,index:0},{id:2,index:0}],pars:Array(18).fill(4),si:Array.from({length:18},(_,i)=>i+1),slope:113,rating:72};const m=R.match(r,[{slot:1,hole:1,strokes:3},{slot:2,hole:1,strokes:4},{slot:1,hole:2,strokes:4},{slot:2,hole:2,strokes:4}],[1],[2],1,'singles');const match=Deck.match(m,['Green','Gold'],id=>'Player '+id,'','');assert(match.includes('1 UP'));assert(match.includes('Thru 2'));assert(match.includes('class="a" title="Hole 1: Green won"'));assert(match.includes('class="tie" title="Hole 2: Halved"'));assert.equal((match.match(/title="Hole /g)||[]).length,18);
+console.log('PASS score/leaderboard click, swipe, keyboard, dirty values, scroll safety, save lock, rankings, cup target, match holes');
