@@ -59,6 +59,9 @@
   "functions": {
     "api/osm-golf.js": {
       "maxDuration": 40
+    },
+    "api/golfkit.js": {
+      "maxDuration": 30
     }
   }
 }

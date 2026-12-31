@@ -10,7 +10,7 @@ const PersonalGolfCore=(()=>{
  const clubs=['Driver','3 Wood','5 Wood','7 Wood','2 Hybrid','3 Hybrid','4 Hybrid','5 Hybrid','2 Iron','3 Iron','4 Iron','5 Iron','6 Iron','7 Iron','8 Iron','9 Iron','PW','GW','SW','LW','Putter','Other'];
  const fields=['strokes','putts','gir','fairway_result','approach_miss','penalties','up_down','sand_save','shots'];
  const blank=(id,hole)=>({round_id:id,hole,strokes:null,putts:null,gir:null,fairway_result:null,approach_miss:null,penalties:null,up_down:null,sand_save:null,shots:[],revision:0});
- function values(row){return Object.fromEntries(fields.map(k=>[k,k==='shots'?(row[k]||[]):row[k]??null]));}
+ function values(row){const r=Object.fromEntries(fields.map(k=>[k,k==='shots'?(row[k]||[]):row[k]??null]));if(row.sg_states!=null)r.sg_states=row.sg_states;return r;}
  function canonical(x){if(Array.isArray(x))return x.map(canonical);if(x&&typeof x==='object')return Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])]));return x;}
  const same=(a,b)=>JSON.stringify(canonical(values(a)))===JSON.stringify(canonical(values(b)));
  function validate(row,par){const r=values(row);const int=(v,m,M)=>v==null||Number.isInteger(v)&&v>=m&&v<=M;
@@ -19,6 +19,7 @@ const PersonalGolfCore=(()=>{
   if(r.strokes!=null&&(r.putts??0)+(r.penalties??0)>r.strokes)throw Error('Putts and penalties cannot exceed strokes.');
   if(par===3&&r.fairway_result!=null)throw Error('Fairway tracking does not apply on par 3.');
   if(r.gir===true&&r.approach_miss!=null)throw Error('A green hit cannot also be a missed green.');
+  if(r.sg_states!=null&&typeof GarageSG!=='undefined')r.sg_states=GarageSG.validate(r.sg_states);
   if(!Array.isArray(r.shots)||r.shots.length>40||r.shots.some(s=>typeof s.club!=='string'||!s.club||!point(s.start)||(s.end!=null&&!point(s.end))))throw Error('Invalid shot data.');return r;
  }
  function stats(rounds,holes){const byId=new Map(rounds.map(r=>[r.id,r])),s={rounds:0,rounds18:0,rounds9:0,average18:null,average9:null,best18:null,holes:0,score:0,par:0,gir:0,girN:0,fir:0,firN:0,left:0,right:0,short:0,other:0,putts:0,puttsN:0,three:0,penalties:0,penaltiesN:0,up:0,upN:0,sand:0,sandN:0,puttsGir:0,puttsGirN:0,clubDistances:{},birdies:0,pars:0,bogeys:0,double:0};
@@ -37,7 +38,7 @@ const PersonalGolfCore=(()=>{
   }
   const a=[],b=[];for(const r of rounds){const t=totals.get(r.id);if(r.status!=='complete'||t?.count!==r.holes)continue;(r.holes===18?a:b).push(t.score);}
   s.rounds18=a.length;s.rounds9=b.length;s.rounds=a.length+b.length;s.average18=a.length?sum(a)/a.length:null;s.average9=b.length?sum(b)/b.length:null;s.best18=a.length?Math.min(...a):null;
-  for(const [club,d] of dist){const sorted=d.sort((a,b)=>a-b),m=Math.floor(d.length/2);s.clubDistances[club]={count:d.length,median:d.length%2?d[m]:Math.round((d[m-1]+d[m])/2),longest:d.at(-1)};}
+  for(const [club,d] of dist){const sorted=d.sort((a,b)=>a-b),m=Math.floor(d.length/2);s.clubDistances[club]={count:d.length,median:d.length%2?d[m]:Math.round((d[m-1]+d[m])/2),longest:d.at(-1),low:sorted[Math.floor((sorted.length-1)*.2)],high:sorted[Math.ceil((sorted.length-1)*.8)]};}
   return s;
  }
  // Geographic geometry is from OSM. Nothing is invented where a course is not mapped.
@@ -61,6 +62,7 @@ const PersonalGolfCore=(()=>{
   return {project,invert,features:visible,path,W,H};
  }
  function greenDistance(map,hole,position){const path=holePath(map,hole);if(!path||!point(position))return null;const center=points(path).at(-1);const greens=(map?.features||[]).filter(f=>f.kind==='green'&&points(f).length>2).map(f=>({p:points(f),near:Math.min(...points(f).map(p=>yards(p,center)))})).sort((a,b)=>a.near-b.near);const g=greens[0];const d={center:yards(position,center),near:null,far:null};if(g&&g.near<55){const ys=g.p.map(p=>yards(p,position));d.near=Math.min(...ys);d.far=Math.max(...ys);}return d;}
- return {yards,point,clubs,fields,blank,values,same,validate,stats,pct,projection,holePath,holeFields,greenDistance};
+ function practiceClub(distances,target){if(!Number.isFinite(target)||target<25||target>400)return [];return Object.entries(distances).filter(([club,d])=>club!=='Putter'&&club!=='Other'&&d.count>=5&&Number.isFinite(d.median)).map(([club,d])=>({club,...d,delta:Math.abs(d.median-target)})).sort((a,b)=>a.delta-b.delta).slice(0,3);}
+ return {practiceClub,yards,point,clubs,fields,blank,values,same,validate,stats,pct,projection,holePath,holeFields,greenDistance};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=PersonalGolfCore;
