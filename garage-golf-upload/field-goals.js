@@ -1,6 +1,7 @@
 'use strict';
 const GolfFieldGoals=(()=>{
-  const MAX=72;
+  const MAX=72, START_WEEK=4;
+  const challengeWeeks=weeks=>weeks.filter(w=>w.week>=START_WEEK).sort((a,b)=>a.week-b.week);
   const valid=n=>Number.isInteger(n)&&n>=0&&n<=MAX;
   function parse(value){
     if(typeof value!=='string'||!/^\d+$/.test(value.trim())||!valid(Number(value)))throw Error('Enter a whole-number SkyTrak score from 0 to 72.');
@@ -17,11 +18,11 @@ const GolfFieldGoals=(()=>{
     });
   }
   function weekly(players,results,week){
-    const byPlayer=new Map(results.filter(r=>r.week===week&&valid(r.score)).map(r=>[r.player_id,r.score]));
+    const byPlayer=new Map(results.filter(r=>week>=START_WEEK&&r.week===week&&valid(r.score)).map(r=>[r.player_id,r.score]));
     return ranked(players.map(p=>({id:p.id,name:p.name,score:byPlayer.get(p.id)??null})),'score');
   }
   function season(players,results,weeks,cutoff){
-    const eligible=weeks.filter(w=>w.week<=cutoff&&w.is_open);
+    const eligible=challengeWeeks(weeks).filter(w=>w.week<=cutoff&&(w.is_open||w.finalized));
     const stats=new Map(players.map(p=>[p.id,{id:p.id,name:p.name,played:0,wins:0,total:null,best:null,avg:null}]));
     for(const w of eligible)for(const r of weekly(players,results,w.week)){
       if(r.score==null)continue;
@@ -30,6 +31,6 @@ const GolfFieldGoals=(()=>{
     }
     return ranked([...stats.values()].map(s=>({...s,avg:s.played?s.total/s.played:null})),'total');
   }
-  return {MAX,valid,parse,weekly,season};
+  return {MAX,START_WEEK,challengeWeeks,valid,parse,weekly,season};
 })();
 if(typeof module!=='undefined')module.exports=GolfFieldGoals;
