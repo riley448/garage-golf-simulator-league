@@ -1,6 +1,7 @@
 -- Additive: no league rows, users, scores, points, policies or existing values are modified.
 -- Apply to the verified Garage Golf database before publishing the new app.
 begin;
+set local lock_timeout = '5s';
 alter table public.golf_personal_rounds add column if not exists golfkit_course_id text
  check (golfkit_course_id is null or golfkit_course_id ~ '^[A-Za-z0-9_-]{1,80}$');
 alter table public.golf_personal_holes add column if not exists sg_states jsonb
@@ -24,11 +25,10 @@ begin
   or jsonb_typeof(s->'penalties') is distinct from 'number' or jsonb_typeof(s->'lie') is distinct from 'string'
   then raise exception 'Invalid SG shot'; end if;
   l:=s->>'lie';d:=(s->>'distance')::numeric;p:=(s->>'penalties')::numeric;
-  if l not in ('tee','fairway','rough','sand','recovery','green') or d<=0 or d>case when l='green' then 300 else 1000 end
+  if l not in ('tee','fairway','rough','sand','recovery','green') or d<=0 or d>(case when l='green' then 300 else 1000 end)
    or p<0 or p>10 or p<>trunc(p) then raise exception 'Invalid SG shot measurement'; end if;
  end loop;
  return new;
 end$$;
-drop trigger if exists garage_sg_validate on public.golf_personal_holes;
 create trigger garage_sg_validate before insert or update of sg_states on public.golf_personal_holes for each row execute function private.validate_garage_sg();
 commit;

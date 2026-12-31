@@ -38,7 +38,7 @@ const PersonalGolfCore=(()=>{
   }
   const a=[],b=[];for(const r of rounds){const t=totals.get(r.id);if(r.status!=='complete'||t?.count!==r.holes)continue;(r.holes===18?a:b).push(t.score);}
   s.rounds18=a.length;s.rounds9=b.length;s.rounds=a.length+b.length;s.average18=a.length?sum(a)/a.length:null;s.average9=b.length?sum(b)/b.length:null;s.best18=a.length?Math.min(...a):null;
-  for(const [club,d] of dist){const sorted=d.sort((a,b)=>a-b),m=Math.floor(d.length/2);s.clubDistances[club]={count:d.length,median:d.length%2?d[m]:Math.round((d[m-1]+d[m])/2),longest:d.at(-1)};}
+  for(const [club,d] of dist){const sorted=d.sort((a,b)=>a-b),m=Math.floor(d.length/2);s.clubDistances[club]={count:d.length,median:d.length%2?d[m]:Math.round((d[m-1]+d[m])/2),longest:d.at(-1),low:sorted[Math.floor((sorted.length-1)*.2)],high:sorted[Math.ceil((sorted.length-1)*.8)]};}
   return s;
  }
  // Geographic geometry is from OSM. Nothing is invented where a course is not mapped.
@@ -62,6 +62,7 @@ const PersonalGolfCore=(()=>{
   return {project,invert,features:visible,path,W,H};
  }
  function greenDistance(map,hole,position){const path=holePath(map,hole);if(!path||!point(position))return null;const center=points(path).at(-1);const greens=(map?.features||[]).filter(f=>f.kind==='green'&&points(f).length>2).map(f=>({p:points(f),near:Math.min(...points(f).map(p=>yards(p,center)))})).sort((a,b)=>a.near-b.near);const g=greens[0];const d={center:yards(position,center),near:null,far:null};if(g&&g.near<55){const ys=g.p.map(p=>yards(p,position));d.near=Math.min(...ys);d.far=Math.max(...ys);}return d;}
- return {yards,point,clubs,fields,blank,values,same,validate,stats,pct,projection,holePath,holeFields,greenDistance};
+ function practiceClub(distances,target){if(!Number.isFinite(target)||target<25||target>400)return [];return Object.entries(distances).filter(([club,d])=>club!=='Putter'&&club!=='Other'&&d.count>=5&&Number.isFinite(d.median)).map(([club,d])=>({club,...d,delta:Math.abs(d.median-target)})).sort((a,b)=>a.delta-b.delta).slice(0,3);}
+ return {practiceClub,yards,point,clubs,fields,blank,values,same,validate,stats,pct,projection,holePath,holeFields,greenDistance};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=PersonalGolfCore;

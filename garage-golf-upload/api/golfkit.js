@@ -5,7 +5,7 @@ const config=require('../config.js');
 const id=v=>typeof v==='string'||typeof v==='number'?String(v):'';
 const bounded=(v,n)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=n&&!/[\u0000-\u001f]/.test(v);
 const valid=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
-const tools={search:'search_courses',tees:'list_tees',card:'get_tee_scorecard',rating:'get_tee_rating',green:'get_green_distances',hazards:'get_hazard_distances',plays:'get_plays_like',map:'get_hole_map'};
+const tools={search:'search_courses',tees:'list_tees',card:'get_tee_scorecard',rating:'get_tee_rating',green:'get_green_distances',hazards:'get_hazard_distances',plays:'get_plays_like',map:'get_hole_map',slope:'get_green_slope'};
 function input(body){
  if(!body||typeof body!=='object'||!Object.hasOwn(tools,body.action))throw Error('Unsupported GolfKit request.');
  const a=body.action;
@@ -13,7 +13,7 @@ function input(body){
  const courseId=id(body.courseId);if(!/^[A-Za-z0-9_-]{1,80}$/.test(courseId))throw Error('Select a valid course.');
  let args={courseId};
  if(a==='card'||a==='rating'){if(!bounded(body.tee,70))throw Error('Select a tee.');args.tee=body.tee.trim();if(body.gender!=null){if(!['M','F'].includes(body.gender))throw Error('Invalid tee gender.');args.gender=body.gender;}}
- if(['green','hazards','plays','map'].includes(a)){if(!Number.isInteger(body.hole)||body.hole<1||body.hole>18)throw Error('Invalid hole.');args.hole=body.hole;}
+ if(['green','hazards','plays','map','slope'].includes(a)){if(!Number.isInteger(body.hole)||body.hole<1||body.hole>18)throw Error('Invalid hole.');args.hole=body.hole;}
  if(['green','hazards','plays'].includes(a)){if(!valid(body.latitude,-90,90)||!valid(body.longitude,-180,180))throw Error('A valid GPS position is required.');args.latitude=+body.latitude.toFixed(6);args.longitude=+body.longitude.toFixed(6);}
  return {tool:tools[a],args};
 }
