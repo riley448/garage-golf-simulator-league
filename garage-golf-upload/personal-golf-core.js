@@ -20,7 +20,7 @@ const PersonalGolfCore=(()=>{
   if(par===3&&r.fairway_result!=null)throw Error('Fairway tracking does not apply on par 3.');
   if(r.gir===true&&r.approach_miss!=null)throw Error('A green hit cannot also be a missed green.');
   if(r.sg_states!=null&&typeof GarageSG!=='undefined')r.sg_states=GarageSG.validate(r.sg_states);
-  if(!Array.isArray(r.shots)||r.shots.length>40||r.shots.some(s=>typeof s.club!=='string'||!s.club||!point(s.start)||(s.end!=null&&!point(s.end))))throw Error('Invalid shot data.');return r;
+  if(!Array.isArray(r.shots)||r.shots.length>40||r.shots.some(s=>typeof s.club!=='string'||!s.club||!point(s.start)||(s.end!=null&&!point(s.end))||(s.aim!=null&&!point(s.aim))||(s.kind!=null&&!['full','partial','recovery','putt'].includes(s.kind))))throw Error('Invalid shot data.');return r;
  }
  function stats(rounds,holes){const byId=new Map(rounds.map(r=>[r.id,r])),s={rounds:0,rounds18:0,rounds9:0,average18:null,average9:null,best18:null,holes:0,score:0,par:0,gir:0,girN:0,fir:0,firN:0,left:0,right:0,short:0,other:0,putts:0,puttsN:0,three:0,penalties:0,penaltiesN:0,up:0,upN:0,sand:0,sandN:0,puttsGir:0,puttsGirN:0,clubDistances:{},birdies:0,pars:0,bogeys:0,double:0};
   const totals=new Map(),dist=new Map();

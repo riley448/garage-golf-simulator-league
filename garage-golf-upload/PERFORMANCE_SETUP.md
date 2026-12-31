@@ -23,3 +23,13 @@ Provider terms: https://golfkit.dev/docs#data-terms. Keep selected course ID and
 ## Local tests
 
 `node test-performance.cjs` covers math, penalties, completed-hole reconciliation, incomplete coverage, reference limits, example provider responses, input safety and render checks. Existing personal, field-goals, game-engine, Ryder, round-deck, finish-line and clubhouse suites should also pass. Live provider responses and real iPhone testing are still pending. Production DB migration and RLS presence verified.
+
+## December 30 — Performance Lab
+
+The follow-on release leaves the simulator league and database unchanged. The original manual scores, GPS marks, and research strokes-gained model continue to work. Full/partial/recovery/putt labels and optional aim points are stored in the existing private shot array. Historic unclassified shots are not treated as full shots. GPS endpoints must have reported accuracy at most 10 m for the new bag analysis; map marks are estimated. The practice caddie needs five full shots per club; its distance comparison uses total endpoint distance, not carry. Directional dispersion needs an intended aim mark on a mapped hole before the finish mark.
+
+A personal editable target index, defaulting to the member's reported outdoor handicap when available, drives the 18-hole course-specific target score. It is not a new handicap or a peer strokes-gained benchmark. After three earlier fully tracked rated rounds within three strokes of target, the newest fully tracked rated round can be compared to that personal reference. Strokes-gained trends use completed, fully tracked rounds; the suggested practice plan needs 18 tracked holes and five category shots. No swing-video feature is included.
+
+GolfKit 3D green grid requests are explicit, practice-only and cost approximately $0.015 each per provider documentation. The renderer uses only a recognized centimetre grid and putting-surface mask; no surface is invented, persisted or used for terrain construction. 2D heatmap and a vertically exaggerated 3D mesh are live display only. The sample parser and rendering tests pass; actual response fields and course coverage must be verified by a signed-in member with the configured prepaid key. No peer-level benchmark dataset has been licensed or validated.
+
+Run `node test-performance-lab.cjs` for the new features. Real on-course GPS, green coverage, and installed iPhone PWA remain acceptance checks.
