@@ -8,7 +8,7 @@ const ctx=vm.createContext({console,Date,Intl,location:{hash:'#home'},me:players
 for(const f of ['scoring.js','trip-scoring.js','wolf.js','contests.js','game-engine.js','quick-formats.js','round-deck.js','game-ui.js','app-shell.js','club-planner.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),ctx);
 const run=code=>vm.runInContext(code,ctx),wait=()=>new Promise(r=>setImmediate(r));
 (async()=>{
-let h=run('GarageShell.dashboard()');for(const v of ['My league','Play golf','Golf trips','My groups','My rounds','Courses','Test simulator course'])assert(h.includes(v),v);
+let h=run('GarageShell.dashboard()');for(const v of ['My league','Play golf','Golf trips','My groups','My rounds &amp; performance','GolfKit · GPS · Strokes gained','Courses','Test simulator course'])assert(h.includes(v),v);
 h=run('GarageShell.nav("games",false)');assert.equal((h.match(/class="app-tab /g)||[]).length,5);assert(h.includes('aria-current="page"'));
 run('GarageClub.bind("home")');await wait();assert(nodes.appDashboardPlans.innerHTML.includes('Morning round'));
 ctx.location.hash='#trips';h=run('GarageClub.trips()');assert(h.includes('Northern Michigan'));assert(h.includes('Northern test'));

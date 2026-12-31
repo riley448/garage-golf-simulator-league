@@ -29,5 +29,5 @@ assert.throws(()=>api._test.input({action:'get_balance'}));assert.deepEqual(api.
 for(let i=0;i<15;i++)assert(!api._test.limited('test',1000));assert(api._test.limited('test',1000));assert(!api._test.limited('test',62000));
 const ctx=vm.createContext({console,Date,Math,URL,structuredClone,location:{hash:'#personal-new'},me:{id:1},esc:v=>String(v??''),GarageShell:{title:x=>x},localStorage:{getItem:()=>null,setItem:()=>{}},window:{addEventListener:()=>{}},document:{querySelectorAll:()=>[]},$:()=>null});
 for(const f of ['strokes-gained.js','golfkit-client.js','personal-golf-core.js','personal-golf.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx);
-const html=vm.runInContext('GolfPersonal.html()',ctx);assert(html.includes('GolfKit course search'));assert(html.includes('Owosso Country Club'));assert(html.includes('Start scoring'));
+const html=vm.runInContext('GolfPersonal.html()',ctx);assert(html.includes('GolfKit course search'));assert(html.includes('Check GolfKit connection'));assert(html.indexOf('GolfKit course search')<html.indexOf('Choose a course and tee'));assert(html.includes('Owosso Country Club'));assert(html.includes('Start scoring'));
 console.log('PASS research reference, category/penalty math, score reconciliation, incomplete coverage, provider input safety, mocked scorecard parsing, new-round rendering');
