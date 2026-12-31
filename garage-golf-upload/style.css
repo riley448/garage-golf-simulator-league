@@ -376,3 +376,14 @@ div.rd-round-tools{display:flex;justify-content:space-between;align-items:center
 .dark-mode .offline-panel:has([data-offline-retry]){background:#493a17;color:#f9e7ab}
 .offline-panel p{margin:.35rem 0}.offline-conflict{border-top:1px solid currentColor;padding:.6rem 0;overflow-wrap:anywhere}.offline-conflict small{display:block;margin:.35rem 0}.finish-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 .8rem}.finish-actions button,.finish-share button{flex:1;min-height:44px}.finish-share a,.finish-share button{margin:.25rem .25rem .25rem 0}.finish-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin-bottom:1rem}.finish-filters label{margin:0}.finish-awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.finish-awards article{display:grid;gap:5px;padding:14px;border:1px solid #b49c58;border-radius:12px;background:var(--card,#fffbf0)}.finish-awards article>span{font-size:24px}.finish-awards small{line-height:1.3;color:var(--muted,#555)}.finish-awards strong{font-size:1.35rem;color:var(--green,#24543b)}.dark-mode .finish-awards article{background:#1d3028}.dark-mode .finish-awards strong{color:#e9cb7b}#finishPrint{display:none}
 @media print{body:has(#finishPrint)>:not(#finishPrint){display:none!important}#finishPrint{display:block!important;color:#162c21;background:white;padding:12px;font-size:11px}#finishPrint h1{font-size:23px}#finishPrint .card{break-inside:avoid;box-shadow:none;border:1px solid #aab6a9;color:#162c21;background:white;margin:8px 0}#finishPrint .scroll{overflow:visible}#finishPrint table{font-size:9px;width:100%;min-width:0}#finishPrint th,#finishPrint td{padding:3px!important;white-space:normal}#finishPrint button,#finishPrint .rd-rules{display:none!important}#finishPrint details{display:block}#finishPrint .rd-rank-row,#finishPrint .rd-match{break-inside:avoid}#finishPrint .rd-cup{color:#162c21;background:white}#finishPrint .finish-awards article{break-inside:avoid}}
+
+/* Weekly SkyTrak field goal challenge */
+.fg-leader{display:flex;align-items:center;gap:12px;margin:8px 0 16px}
+.fg-leader p{margin:3px 0 0}
+.fg-mark{font-size:1.7rem;line-height:1}
+.fg-rules{margin:14px 0}
+.fg-rules summary{cursor:pointer;font-weight:700}
+.fg-scoring{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0;text-align:center}
+.fg-scoring>div{border:1px solid currentColor;border-radius:10px;padding:10px 4px}
+.fg-scoring b{display:block;font-size:1.6rem}
+.fg-scoring small{display:block}
