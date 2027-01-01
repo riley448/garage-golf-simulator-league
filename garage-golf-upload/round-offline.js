@@ -80,10 +80,10 @@ const GolfOffline=(()=>{
  const cacheable=p=>/^\/rest\/v1\/(golf_trip_(roster\?id=eq\.1|rounds\?order=id|scores\?order=|wolf\?order=|contest_results\?order=)|golf_game_events\?id=eq\.[0-9a-f-]{36}$|golf_game_event_scores\?event_id=eq\.[0-9a-f-]{36}&order=|golf_personal_rounds\?id=eq\.[0-9a-f-]{36}$|golf_personal_holes\?round_id=eq\.[0-9a-f-]{36}&order=hole$)/.test(p);
  function cache(p,value){if(!owner()||!cacheable(p))return;try{write(cachePrefix+owner()+':'+p,value);}catch{}}
  function cached(p){if(!owner()||!cacheable(p))return undefined;return read(cachePrefix+owner()+':'+p,undefined);}
- function identity(p){if(p){try{write('gg-offline-owner-v1',{id:p.id,name:p.name});}catch{}}else{try{const o=read('gg-offline-owner-v1',null);localStorage.removeItem('gg-offline-owner-v1');if(o)for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith(cachePrefix+o.id+':'))localStorage.removeItem(k);}}catch{}}}
+ function identity(p){if(p){try{write('gg-offline-owner-v1',{id:p.id,name:p.name});}catch{}}else{try{const o=read('gg-offline-owner-v1',null);if(o&&typeof TimbersOffline!=='undefined')try{TimbersOffline.clearSnapshot(o.id);}catch{}localStorage.removeItem('gg-offline-owner-v1');if(o)for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith(cachePrefix+o.id+':'))localStorage.removeItem(k);}}catch{}}}
  const lastIdentity=()=>read('gg-offline-owner-v1',null);
  function cachedRoutes(){const o=owner(),a=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k?.startsWith(cachePrefix+o+':'))continue;const m=k.match(/golf_(game_events|personal_rounds)\?id=eq\.([0-9a-f-]{36})$/);if(m){const r=read(k,[])[0];if(r)a.push({route:(m[1]==='game_events'?'game-':'personal-round-')+m[2],title:r.title||r.course});}}}catch{}return a;}
- const allowedRoute=p=>/^game-[0-9a-f-]{36}$|^trip-(dream|pineview|nightmare)$|^personal-round-[0-9a-f-]{36}$/.test(p);
+ const allowedRoute=p=>p==='timbers'||/^game-[0-9a-f-]{36}$|^trip-(dream|pineview|nightmare)$|^personal-round-[0-9a-f-]{36}$/.test(p);
  return {save,flush,overlay,count,status,panel,bind,cache,cached,identity,lastIdentity,allowedRoute,cachedRoutes,same,entries,marker,transmit};
 })();
 if(typeof module!=='undefined')module.exports=GolfOffline;
