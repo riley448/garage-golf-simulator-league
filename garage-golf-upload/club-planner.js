@@ -30,7 +30,7 @@ const GarageClub=(()=>{
    card('Create '+(kind==='trip'?'a trip plan':'a group'),'<details class="club-expand"><summary>'+S.icon('plus')+' New '+kind+'</summary>'+groupForm(kind)+'</details>'));
  }
  function groups(){clean();return S.title('My groups','Keep your regular crew together.','home')+hubs('group');}
- function trips(){clean();return S.title('Golf trips','Manage your trips, rounds and teams.','home')+(me?hubs('trip'):'<a class="app-trip-card" href="#trip"><div><span class="app-kicker">JUNE 3–4, 2027</span><h2>Northern Michigan</h2><p>The Dream · Pineview · The Nightmare</p><span class="app-hero-link">Open trip '+S.icon('arrow')+'</span></div></a>'+privatePage('Sign in to create your own trip plans.'));}
+ function trips(){clean();return S.title('Golf trips','Manage your trips, rounds and teams.','home')+TimbersCup.entryLink()+(me?hubs('trip'):'<a class="app-trip-card" href="#trip"><div><span class="app-kicker">JUNE 3–4, 2027</span><h2>Northern Michigan</h2><p>The Dream · Pineview · The Nightmare</p><span class="app-hero-link">Open trip '+S.icon('arrow')+'</span></div></a>'+privatePage('Sign in to create your own trip plans.'));}
  function outingForm(o,g){return '<form id="clubOutingForm"><label>Round name<input id="coTitle" required maxlength="100" value="'+esc(o?.title||'')+'" placeholder="Saturday game"></label><label>Course<input id="coCourse" required maxlength="100" value="'+esc(o?.course||'')+'"></label><div class="club-form-grid"><label>Date<input id="coDate" type="date" required value="'+esc(o?.play_date||today())+'"></label><label>Tee time<input id="coTime" type="time" value="'+esc(o?.tee_time?.slice(0,5)||'')+'"></label></div><label>Tees<input id="coTees" maxlength="70" value="'+esc(o?.tees||'')+'"></label><label>Game<select id="coGame">'+options(allGames(),o?.game||'net')+'</select></label><label>Notes<textarea id="coNotes" rows="3" maxlength="1500">'+esc(o?.notes||'')+'</textarea></label><button type="submit">'+(o?'Save round':'Add round')+'</button>'+(o?'<button class="secondary" type="button" id="coCancelEdit">Cancel edit</button>':'')+'</form>';}
  function outingCard(o,g,compact=false){
   const responses=rsvps.filter(r=>r.outing_id===o.id),my=responses.find(r=>r.player_id===uid())?.status,people=s=>responses.filter(r=>r.status===s).map(r=>name(r.player_id));
@@ -93,3 +93,4 @@ const GarageClub=(()=>{
  async function linkOuting(id,eventId){if(!validId(id)||!validId(eventId))return;await mutate('golf_club_outings',{score_event_id:eventId},'?id=eq.'+id+'&score_event_id=is.null');}
  return {groups,trips,planner,journal,courses,bind,linkOuting,ranks};
 })();
+
