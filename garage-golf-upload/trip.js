@@ -78,8 +78,9 @@ const GolfTrip=(()=>{
   if(!ready)return card('Trip setup',err?'<p class="muted">'+esc(err)+'</p><button id="tripRefresh">Retry</button>':'<p class="muted">Loading trip…</p>');
   const r=active();
   if(mode!=='score')return '<div id="tripOffline">'+GolfOffline.panel('trip')+'</div>'+links()+(mode==='overview'?overview():mode==='roster'?rosterForm():setupForm(r));
-  return '<div id="tripOffline">'+GolfOffline.panel('trip')+'</div><details class="rd-round-tools"><summary>Round options &amp; trip navigation</summary>'+links()+'</details>'+RoundDeck.workspace('tripRound',roundPane,'<div id="tripScore">'+scoreView(r)+'</div><details id="tripContests" class="card contest-card rd-contests"><summary>Enter side contest result</summary><div id="tripContestEntry">'+contestEntry(r)+'</div></details>',GolfFinish.recapButtons('tripRecap')+'<div id="tripBoard">'+board(r)+'</div><section class="card"><h2>Side contest leaders</h2><div id="tripContestBoard">'+contestBoard(r)+'</div></section>',isDirty());
+  return '<div id="tripOffline">'+GolfOffline.panel('trip')+'</div><details class="rd-round-tools"><summary>Round options &amp; trip navigation</summary>'+links()+'</details>'+RoundDeck.workspace('tripRound',roundPane,'<div id="tripScore">'+scoreView(r)+'</div><details id="tripContests" class="card contest-card rd-contests"><summary>Enter side contest result</summary><div id="tripContestEntry">'+contestEntry(r)+'</div></details>',GolfFinish.recapButtons('tripRecap')+'<div id="tripBoard">'+board(r)+'</div><section class="card"><h2>Side contest leaders</h2><div id="tripContestBoard">'+contestBoard(r)+'</div></section>',isDirty(),gpsContext(r));
  }
+ function gpsContext(r){return {key:'trip:'+r.id,course:r.course,state:'MI',trustedPack:true,hole,par:r.pars[hole-1],tee:r.tee};}
  function syncLabel(){return err?'Refresh failed: '+esc(err):lastSync?'Live · synced '+esc(lastSync):'Connecting…';}
  function draw(){if(!$('tripBody')||!me)return;$('tripBody').innerHTML=body();bindBody();}
  function updateLive(){if($('tripOffline')){$('tripOffline').innerHTML=GolfOffline.panel('trip');GolfOffline.bind('trip',()=>sync(true));}updateContests();if($('tripSync'))$('tripSync').innerHTML=syncLabel();if($('tripRoundLive'))$('tripRoundLive').innerHTML=syncLabel();RoundDeck.draft('tripRound',isDirty());RoundDeck.syncState('tripRound',GolfOffline.status('trip')||(err?'Not synced':lastSync?'Synced '+lastSync:'Connecting…'),!!err||!!GolfOffline.count('trip'));const b=$('tripBoard');if(b){RoundDeck.preserveDetails(b,board(active()));b.querySelectorAll('[data-trip-nav]').forEach(a=>a.onclick=e=>{e.preventDefault();navigate(a.dataset.tripNav);});}}
@@ -291,6 +292,7 @@ const GolfTrip=(()=>{
   bindScore();bindContests();
  }
  function bindScore(){
+  const gps=$('tripRoundGPS')?.querySelector?.('[data-gg-gps]');if(gps&&active())gps.dataset.ggGps=JSON.stringify(gpsContext(active()));
   $('tripSetupBtn')?.addEventListener('click',()=>change(()=>{mode='setup';}));
   $('tripRosterInline')?.addEventListener('click',()=>navigate('#trip-players'));
   document.querySelectorAll('[data-wolf-group]').forEach(b=>b.onclick=()=>change(()=>{group=Number(b.dataset.wolfGroup);}));document.querySelectorAll('[data-entry-group]').forEach(b=>b.onclick=()=>change(()=>{entryGroup=Number(b.dataset.entryGroup);}));

@@ -9,7 +9,7 @@ function trigger(n,req){let p;handlers[n]({request:req,waitUntil:x=>p=x,respondW
 (async()=>{await trigger('install');await trigger('activate');
  for(let m of html.matchAll(/(?:src|href)="([^"]+\?v=\d+)"/g))assert(files.has('/'+m[1].replace(/^\//,'')),m[1]);
  online=false;let prior=requests;
- for(const [url,mode] of [['/','navigate'],['/index.html','navigate'],['/timbers-offline.js?v=1','cors'],['/timbers-ui.js?v=2','cors'],['/app.js?v=25','cors']]){
+ for(const [url,mode] of [['/','navigate'],['/index.html','navigate'],['/timbers-offline.js?v=1','cors'],['/timbers-ui.js?v=3','cors'],['/app.js?v=25','cors'],...['dream','pineview','nightmare','owosso'].map(n=>['/assets/gps-'+n+'.json?v=1','cors']),['/course-gps.js?v=1','cors'],['/course-gps-core.js?v=1','cors'],['/course-gps.css?v=1','cors']]){
   const result=await trigger('fetch',{url:'https://golf.test'+url,method:'GET',mode});assert(result?.ok,url);
  }
  assert.equal(requests,prior);assert.equal(trigger('fetch',{url:'https://golf.test/api/session',method:'POST',mode:'cors'}),undefined);
